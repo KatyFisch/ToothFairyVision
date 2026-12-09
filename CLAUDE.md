@@ -1,0 +1,1 @@
+Only write into my notebooks when explicitly asked

@@ -1,7 +1,7 @@
 [project]
 name = "toothfairyvision"
 version = "0.1.0"
-description = "Add your description here"
+description = "Object detection of dental findings (caries, missing teeth, impacted molars, ...) on panoramic radiographs, trained on the PanoraDent dataset."
 readme = "README.md"
 authors = [
     { name = "Katharina", email = "17561951+KatyFisch@users.noreply.github.com" }
@@ -13,22 +13,77 @@ dependencies = [
     "opencv-python>=5.1.0.95",
     "pandas>=3.1.1",
     "pillow>=13.0.0",
+    "pycocotools>=2.0.11",
+    "pyyaml>=6.0",
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
-    "torch>=2.15.0",
-    "torchvision>=0.29.2",
-    "typing>=3.10.0.0",
+    "torch==2.11.0",
+    "torchmetrics>=1.9.0",
+    "torchvision==0.26.0",
 ]
 
+# Command-line entry points: `uv run tfv-train ...` and `uv run tfv-evaluate ...`
 [project.scripts]
-toothfairyvision = "toothfairyvision:main"
+tfv-train = "toothfairyvision.train:main"
+tfv-evaluate = "toothfairyvision.evaluate:main"
+# Local web app (needs the "app" group): `uv run --group app tfv-app`, then open http://127.0.0.1:8000
+tfv-app = "toothfairyvision.app.server:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+# Only needed for the local web app (src/toothfairyvision/app): `uv sync --group app`.
+app = [
+    "fastapi>=0.166.0",
+    "python-multipart>=0.0.34",
+    "uvicorn[standard]>=0.56.0",
+]
 dev = [
     "ipykernel>=7.4.0",
+    "ipywidgets>=8.1",
     "jupyter>=1.1.1",
+    "pytest>=8.0",
+    "ruff>=0.14",
 ]
+# Optional, only needed for notebooks/03_yolo.ipynb: `uv sync --group yolo`.
+# Kept separate because Ultralytics is AGPL-3.0 licensed (see README).
+yolo = [
+    "ultralytics>=8.3",
+]
+
+# PyTorch wheels: CUDA 12.8 build on Windows (the training machine),
+# small CPU-only build everywhere else (e.g. the Linux GitHub Actions runner for tests).
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform != 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform != 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes (errors, unused imports, undefined names), I: import sorting, B: common bugs
+select = ["E", "F", "I", "B"]
+# B905 (zip without strict=) is noisy for notebook-style code, so it is switched off.
+ignore = ["B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

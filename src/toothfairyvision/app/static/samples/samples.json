@@ -1,0 +1,101 @@
+[
+  {
+    "file": "panoradent_opg_0358.jpg",
+    "title": "PanoraDent OPG_0358",
+    "note": "Validation image (not used for training). Missing teeth, retained roots, root canals, caries and an impacted molar.",
+    "author": "Kohinoor et al., PanoraDent dataset",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://doi.org/10.17632/2w8ppb94s4.1"
+  },
+  {
+    "file": "panoradent_opg_1082.jpg",
+    "title": "PanoraDent OPG_1082",
+    "note": "Validation image (not used for training). Many root-canal-treated teeth and several missing teeth.",
+    "author": "Kohinoor et al., PanoraDent dataset",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://doi.org/10.17632/2w8ppb94s4.1"
+  },
+  {
+    "file": "panoradent_opg_0973.jpg",
+    "title": "PanoraDent OPG_0973",
+    "note": "Validation image (not used for training). Several missing teeth.",
+    "author": "Kohinoor et al., PanoraDent dataset",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://doi.org/10.17632/2w8ppb94s4.1"
+  },
+  {
+    "file": "panoradent_opg_0824.jpg",
+    "title": "PanoraDent OPG_0824",
+    "note": "Validation image (not used for training). Missing teeth and retained roots.",
+    "author": "Kohinoor et al., PanoraDent dataset",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://doi.org/10.17632/2w8ppb94s4.1"
+  },
+  {
+    "file": "panoradent_opg_0210.jpg",
+    "title": "PanoraDent OPG_0210",
+    "note": "Validation image (not used for training).",
+    "author": "Kohinoor et al., PanoraDent dataset",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://doi.org/10.17632/2w8ppb94s4.1"
+  },
+  {
+    "file": "wiki_missing_lower_incisors.jpg",
+    "title": "Missing lower incisors",
+    "note": "Wikimedia Commons, from a different clinic and X-ray machine than the training data.",
+    "author": "Challiyan",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Orthopantomogram_of_a_patient_with_missing_lower_incisors.jpg"
+  },
+  {
+    "file": "wiki_abscessed_tooth.jpg",
+    "title": "Abscessed tooth",
+    "note": "Wikimedia Commons.",
+    "author": "O'Dea",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Orthopantomogram_of_an_abscessed_tooth.jpg"
+  },
+  {
+    "file": "wiki_basic_panoramic.jpg",
+    "title": "Basic panoramic radiograph",
+    "note": "Wikimedia Commons.",
+    "author": "Coronation Dental Specialty Group",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Basic_panoramic_radiograph.jpg"
+  },
+  {
+    "file": "wiki_dental_panorama.jpg",
+    "title": "Dental panorama X-ray",
+    "note": "Wikimedia Commons.",
+    "author": "Farhang Amini",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Dental_Panorama_X-ray.jpg"
+  },
+  {
+    "file": "wiki_orthopantomogram.jpg",
+    "title": "Orthopantomogram",
+    "note": "Wikimedia Commons.",
+    "author": "Dennis van Zuijlekom",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Panoramic_radiograph_-_Orthopantomogram.jpg"
+  },
+  {
+    "file": "wiki_all_32_teeth.jpg",
+    "title": "All 32 teeth",
+    "note": "Wikimedia Commons. A full set of teeth, for comparison.",
+    "author": "Ruhrfisch",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source_url": "https://commons.wikimedia.org/wiki/File:X-ray_of_all_32_human_teeth.jpg"
+  }
+]
