@@ -1,0 +1,29 @@
+# Runs lint + unit tests on every push and pull request.
+# The tests use a tiny synthetic dataset (tests/conftest.py), so no data download is
+# needed; on Linux, uv installs the small CPU-only PyTorch build (see pyproject.toml).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (core + dev group, no YOLO)
+        run: uv sync --locked --group dev
+
+      - name: Lint with ruff
+        run: uv run ruff check src tests
+
+      - name: Run tests
+        run: uv run pytest -v

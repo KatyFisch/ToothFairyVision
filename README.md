@@ -1,10 +1,136 @@
 # ToothFairyVision
-a dental computer vision project
 
+Object detection of dental findings on panoramic radiographs (OPGs): caries, missing teeth, impacted third
+molars, root-canal-treated teeth, retained roots, periapical lesions and tooth fractures.
 
+The project trains a **Faster R-CNN** (ResNet-50 FPN, PyTorch/torchvision) on the public PanoraDent dataset,
+compares it with a **YOLO11** baseline, and evaluates both with the usual detection metrics (COCO mAP) and with
+metrics used for clinical lesion detection (FROC, image-level sensitivity/specificity).
+
+> **Not for clinical use.** This is a learning and portfolio project. The models have not been validated
+> for diagnosis.
+
+## Results
+
+Validation set (191 images). The headline metric is mAP@0.5 on the 7 *target* classes (see [Dataset](#dataset)).
+
+| Model | Input size | Epochs | val mAP@0.5 (7 target) | val mAP@[.5:.95] (7 target) | val mAP@0.5 (all 11) |
+|---|---|---|---|---|---|
+| Faster R-CNN, first baseline | 800 / 1333 (torchvision default) | 4 | – | – | 0.286 |
+| Faster R-CNN (`configs/faster_rcnn.yaml`) | 1600 / 3264, multi-scale | 24 (best: 14) | **0.521** | 0.197 | 0.333 |
+| YOLO11m (`notebooks/03_yolo.ipynb`) | 1280 | ≤100 | _to do_ | _to do_ | _to do_ |
+
+Faster R-CNN details (validation set, from `uv run tfv-evaluate --split valid`):
+
+* The best epoch was 14 of 24, picked by target-class mAP@0.5. Validation mAP fell after that while the
+  training loss kept going down, a sign of overfitting.
+* Sensitivity at 1 false positive per image (FROC), averaged over the 7 target classes: **0.71**. Per class it
+  ranges from 0.55 (Dental Caries) and 0.56 (Periapical Lesion) up to 0.89 (Endodontically Treated Tooth) and
+  0.96 (Impacted Third Molar).
+* Image-level AUROC ("does this radiograph show the finding?") is 0.86 to 0.98 for six of the seven target
+  classes. Tooth Fracture has only 6 positive validation images; at the global score threshold of 0.60
+  (chosen on validation for the best macro-F1) the model reports no fracture at all.
+
+Test set (189 images, evaluated **once** with the final model and the threshold chosen on validation): _to do_.
+
+<!-- After training, fill in the table from `outputs/<name>_valid_summary.json` / `_test_summary.json`
+     and add an example prediction image, the FROC plot and the per-class AP table. -->
 
 ## Dataset
 
-This project uses [PanoraDent](https://data.mendeley.com/datasets/2w8ppb94s4/1), a publicly available dataset of 1,295 anonymised dental panoramic radiographs (OPGs). It contains 8,204 bounding-box annotations across 11 classes, covering dental findings such as caries, missing teeth, fractures and impacted teeth. Annotations are provided in YOLO and COCO formats, alongside predefined training, validation and test splits. The dataset is licensed under CC BY 4.0.
+[PanoraDent](https://data.mendeley.com/datasets/2w8ppb94s4/1) is a public dataset of 1,295 de-identified adult
+OPGs from two hospitals in Sylhet, Bangladesh. It has 8,204 bounding boxes in 11 classes and comes with YOLO and
+COCO annotations, a fixed train/valid/test split (915/191/189) and five cross-validation folds. Licence: CC BY 4.0.
+
+* **7 target classes** are used for the headline metrics: Dental Caries, Endodontically Treated Tooth, Impacted
+  Third Molar, Missing Tooth, Periapical Lesion, Retained Root, Tooth Fracture. The other 4 (Attrition, Cyst,
+  Periapical Abnormality, Periodontal Pocket) are used for training but have too few boxes to evaluate.
+* Images come in two resolution groups: 4124×2020 px (G1, 894 images) and about 2048 px wide (G2, 401 images).
 
 **Reference:** Kohinoor et al. (2026), [PanoraDent](https://doi.org/10.17632/2w8ppb94s4.1).
+
+## Approach
+
+* **Resolution.** torchvision's default resize (short side 800, long side ≤ 1333) shrinks a 4124 px wide OPG
+  about 3×, so small findings such as caries end up only a few pixels wide. The model uses a short side of
+  1600 (long side ≤ 3264) with multi-scale training (1344–1600). That brings both resolution groups to a
+  similar pixel size per tooth.
+* **Training.** COCO-pretrained weights; AdamW with 1 epoch of linear warm-up and cosine decay; mixed precision;
+  horizontal flip and brightness/contrast augmentation (CLAHE available as an option); fixed seed.
+* **Model selection.** The best epoch is chosen by validation mAP@0.5 on the target classes (not by
+  validation loss). The score threshold is chosen on the validation set (best macro-F1).
+* **Evaluation.** COCO mAP (torchmetrics), a confusion matrix, per-class precision/recall/F1, FROC
+  (sensitivity at 0.25/0.5/1/2 false positives per image) and image-level sensitivity/specificity/AUROC.
+  The test set is used once, at the end.
+* **Fair comparison.** YOLO is trained with Ultralytics, but its predictions are scored with the same metric
+  code as Faster R-CNN.
+
+## Project structure
+
+```
+configs/faster_rcnn.yaml       all training settings (resolution, epochs, LR, augmentation, ...)
+notebooks/
+  01_data_exploration.ipynb    dataset structure, class balance, image sizes, structured findings
+  02_ML.ipynb                  Faster R-CNN: training, validation analysis, final test evaluation
+  03_yolo.ipynb                YOLO11 baseline and comparison
+src/toothfairyvision/
+  panoradent_data.py           Dataset, DataLoader, class names, CV folds
+  transforms.py                augmentation (flip, brightness/contrast, CLAHE)
+  models.py                    Faster R-CNN construction, checkpoint save/load
+  training.py                  training loop (AMP, LR schedule, best-epoch selection)
+  metrics.py                   mAP, FROC, threshold sweep, image-level metrics
+  plotting.py                  plots and evaluate_detector (confusion matrix, per-class P/R/F1)
+  yolo.py                      helpers to evaluate Ultralytics YOLO with the same metrics
+  train.py / evaluate.py       command-line entry points
+tests/                         unit tests on a tiny synthetic dataset (run in GitHub Actions)
+```
+
+## Reproducing
+
+Requirements: [uv](https://docs.astral.sh/uv/) and an NVIDIA GPU (developed on an RTX 5070 Ti with 12 GB).
+On Windows, uv installs the CUDA 12.8 build of PyTorch; on other systems it installs the CPU build (see
+`pyproject.toml`).
+
+```bash
+uv sync                                    # core + dev dependencies
+# download PanoraDent and unpack it to data/PanoraDent/
+
+uv run tfv-train --config configs/faster_rcnn.yaml                       # ~2.5-3 h, writes models/faster_rcnn.pth
+uv run tfv-evaluate --checkpoint models/faster_rcnn.pth --split valid
+uv run tfv-evaluate --checkpoint models/faster_rcnn.pth --split test     # once, at the end
+
+uv run tfv-train --cv-fold 0               # 5-fold protocol of the PanoraDent article (folds 0-4)
+uv run tfv-train --max-images 8 --epochs 1 --name smoke                  # quick check that everything runs
+
+uv sync --group yolo                       # optional: Ultralytics for notebooks/03_yolo.ipynb
+uv run pytest                              # unit tests
+uv run ruff check src tests                # lint
+```
+
+The notebooks can either train themselves or load a checkpoint written by `tfv-train`.
+
+## Limitations
+
+* Two hospitals in one city; hospital, device and annotation batch coincide, so their effects cannot be
+  separated. Results may not transfer to other devices or populations.
+* About two thirds of the images (batch B) were annotated starting from a detector's draft boxes, which may
+  bias the labels towards what a detector already finds.
+* No inter-rater agreement is available, so there is no human performance level to compare against.
+* Splits are at image level (no patient IDs), so two images of the same patient could be in different splits.
+* Rare classes (Periapical Lesion: 13 test boxes, Tooth Fracture: 9) give very noisy per-class metrics.
+
+## Future work
+
+* Generalisation across hospitals/devices: train on one hospital, test on the other.
+* Effect of the annotation batch (A vs. B) on the metrics.
+* Experiment tracking (MLflow or Weights & Biases).
+* Tooth-level reporting with FDI numbering (dental chart), e.g. using the structured findings.
+* A small demo app (Gradio / Hugging Face Space).
+
+## Licences
+
+* Code: _choose a licence (e.g. MIT) and add a LICENSE file._
+* PanoraDent data: CC BY 4.0 (not included in this repository).
+* The optional YOLO comparison uses [Ultralytics](https://github.com/ultralytics/ultralytics), which is licensed
+  under **AGPL-3.0**. It is an optional dependency group (`uv sync --group yolo`) and is only imported by
+  `notebooks/03_yolo.ipynb`; nothing in `src/toothfairyvision/` depends on it.

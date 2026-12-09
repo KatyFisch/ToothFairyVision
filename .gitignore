@@ -63,12 +63,9 @@ data/*
 # Machine Learning: models and checkpoints
 # ============================================================
 
-# Model weights and checkpoints
-/models/unet_segmentation_full/
+# Model weights and checkpoints (models/ holds the trained detectors)
 *.pt
 *.pth
-# The padded-crop Grad-CAM notebook ships with the fitted classifier heads.
-!/models/mel-vs-nv-padded-crop.pth
 *.ckpt
 *.onnx
 *.h5
@@ -76,11 +73,13 @@ data/*
 *.safetensors
 *.pkl
 *.joblib
-!/models/direct-11/heads.joblib
 
 # TensorFlow / PyTorch logs
 runs/
 lightning_logs/
+
+# Ultralytics YOLO generated dataset lists (notebook 03; its runs/ folder is ignored above)
+yolo_data/
 wandb/
 mlruns/
 tensorboard/

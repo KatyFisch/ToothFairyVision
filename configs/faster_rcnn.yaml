@@ -1,0 +1,57 @@
+# Faster R-CNN on PanoraDent.
+# Used by `uv run tfv-train --config configs/faster_rcnn.yaml` and by notebooks/02_ML.ipynb.
+# Relative paths are resolved from the project root.
+
+name: faster_rcnn            # used for output file names (models/<name>.pth, outputs/<name>_*.csv)
+seed: 42
+
+data:
+  dir: data/PanoraDent
+  # null = the fixed train/valid/test split (915/191/189 images).
+  # 0-4  = cross-validation like the PanoraDent article: this fold is the test set,
+  #        the next fold is the validation set, the other 3 folds are for training.
+  cv_fold: null
+  num_workers: 4             # background processes that decode the (large) JPEGs
+  # Keep the training loader's worker processes alive between epochs? Saves a few seconds
+  # per epoch, but on Windows each worker reserves several GB of RAM and, in a notebook,
+  # keeps it after training ends (this once starved the YOLO notebook of memory).
+  persistent_workers: false
+
+model:
+  # Images are resized so the short side is `min_size` (capped so the long side
+  # is at most `max_size`). The torchvision default (800/1333) shrinks a 4124x2020
+  # OPG ~3x, which makes small findings like caries only a few pixels wide.
+  # A list means multi-scale training: each training image gets a random value
+  # from the list; evaluation always uses the LAST value.
+  # With 1600: G1 images (4124x2020) are scaled down to ~3264x1600 and G2 images
+  # (~2048x1080) are scaled up to ~3000x1600, so teeth have a similar size in
+  # pixels in both resolution groups.
+  min_size: [1344, 1408, 1472, 1536, 1600]
+  max_size: 3264
+  pretrained: true           # start from COCO-pretrained weights (keep true for training; false = no download, only for loading checkpoints)
+
+train:
+  epochs: 24
+  # Images per step. Measured on a 12 GB RTX 5070 Ti at min_size 1600 with AMP:
+  #   batch 1 -> 6.4 GB, ~0.36 s/step | batch 2 -> >12 GB (spills into system RAM, ~50x slower!)
+  # If you lower the resolution (e.g. min_size 1344 / max_size 2752), batch 2 fits (8.8 GB).
+  batch_size: 1
+  # Upper limit for PyTorch's GPU memory, as a fraction of the card (see training.limit_gpu_memory).
+  # Prevents the silent, very slow spill into system RAM on Windows. 0.8 of 12 GB = 9.6 GB,
+  # leaving room for the desktop/VS Code. Set to null to switch the cap off.
+  max_gpu_memory_fraction: 0.8
+  lr: 0.0001                 # peak learning rate for AdamW
+  weight_decay: 0.0001
+  warmup_epochs: 1           # linear LR warm-up, then cosine decay to 0
+  amp: true                  # mixed precision (float16) on CUDA
+  grad_clip: 10.0            # clip very large gradients (rare, but avoids blow-ups)
+  val_loss: true             # also compute validation losses for the loss curves
+  selection_metric: map_50   # best epoch = highest validation mAP@0.5 on the 7 target classes
+
+augment:
+  hflip_p: 0.5               # horizontal flip probability
+  brightness_contrast_p: 0.5 # probability of a random brightness/contrast change
+  brightness_limit: 0.1
+  contrast_limit: 0.2
+  clahe: false               # CLAHE contrast enhancement (applied to train AND eval when on)
+  clahe_clip_limit: 2.0
