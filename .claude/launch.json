@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "toothfairyvision-app",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--group", "app", "tfv-app"],
+      "port": 8000
+    }
+  ]
+}

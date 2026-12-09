@@ -26,12 +26,20 @@ dependencies = [
 [project.scripts]
 tfv-train = "toothfairyvision.train:main"
 tfv-evaluate = "toothfairyvision.evaluate:main"
+# Local web app (needs the "app" group): `uv run --group app tfv-app`, then open http://127.0.0.1:8000
+tfv-app = "toothfairyvision.app.server:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+# Only needed for the local web app (src/toothfairyvision/app): `uv sync --group app`.
+app = [
+    "fastapi>=0.166.0",
+    "python-multipart>=0.0.34",
+    "uvicorn[standard]>=0.56.0",
+]
 dev = [
     "ipykernel>=7.4.0",
     "ipywidgets>=8.1",
