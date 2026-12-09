@@ -38,17 +38,6 @@ uv sync --group app && uv run --group app tfv-app        # web app -> http://127
 The web app runs only on your computer. Upload an OPG or pick an example, press **Analyze**, then explore the
 boxes with the confidence slider and legend. Missing teeth and retained roots each earn a silver coin.
 
-## Project layout
-
-```
-configs/                  training settings
-notebooks/                01 data exploration · 02 Faster R-CNN · 03 YOLO baseline
-src/toothfairyvision/     data, model, training, metrics, CLI entry points
-src/toothfairyvision/app/ web app (FastAPI server + page + example X-rays)
-tests/                    unit tests (uv run pytest)
-docs/details.md           approach, dataset, limitations, full results
-```
-
 ## Data and licences
 
 * [PanoraDent](https://doi.org/10.17632/2w8ppb94s4.1) (Kohinoor et al., 2026), CC BY 4.0: 1,295 adult OPGs,
