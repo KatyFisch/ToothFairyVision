@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Condyle labeller · ToothFairyVision</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/static/labeler.css">
+</head>
+<body>
+  <!-- Top bar: where you are in the queue, and navigation -->
+  <header class="topbar">
+    <div class="title">Condyle labeller</div>
+    <div id="round-banner" class="round-banner" hidden>Round 2: your earlier points are hidden</div>
+    <div class="image-info">
+      <span id="image-name">…</span>
+      <span id="image-split" class="split-badge"></span>
+      <span id="image-status" class="status-badge"></span>
+    </div>
+    <div class="progress">
+      <div class="progress-bar"><div id="progress-fill"></div></div>
+      <span id="progress-text">…</span>
+    </div>
+    <nav class="nav">
+      <button id="btn-prev" title="Previous image (←)">← Prev</button>
+      <input id="jump" type="number" min="1" title="Go to image number">
+      <button id="btn-next" title="Next image without saving (→)">Next →</button>
+      <button id="btn-next-unlabeled" title="First image without a label (U)">First unlabelled</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <!-- The X-ray. All drawing happens on this canvas (see labeler.js). -->
+    <section class="viewer" id="viewer">
+      <canvas id="canvas"></canvas>
+      <div id="loading" class="loading">Loading…</div>
+      <div id="warning" class="warning" hidden></div>
+    </section>
+
+    <!-- Controls -->
+    <aside class="sidebar">
+      <h2>Points</h2>
+      <ul id="landmark-list" class="landmark-list"></ul>
+      <div class="row">
+        <button id="btn-not-visible" title="Current point cannot be seen (N)">Not visible <kbd>N</kbd></button>
+        <button id="btn-clear-point" title="Remove the current point (Del)">Clear point <kbd>Del</kbd></button>
+      </div>
+      <label class="check"><input type="checkbox" id="chk-unusable"> Unusable image <kbd>X</kbd></label>
+
+      <button id="btn-save" class="primary" title="Save and go to the next image (Enter)">Save &amp; next <kbd>Enter</kbd></button>
+
+      <h2>View</h2>
+      <div class="row">
+        <button id="btn-zoom-right" title="Zoom to the right condyle area (Q)">Image left <kbd>Q</kbd></button>
+        <button id="btn-zoom-left" title="Zoom to the left condyle area (E)">Image right <kbd>E</kbd></button>
+        <button id="btn-zoom-all" title="Whole image (W)">All <kbd>W</kbd></button>
+      </div>
+      <label class="check"><input type="checkbox" id="chk-autozoom" checked> Auto-zoom to the next point</label>
+      <label class="slider">Brightness <input type="range" id="brightness" min="50" max="200" value="100"></label>
+      <label class="slider">Contrast <input type="range" id="contrast" min="50" max="300" value="100"></label>
+      <label class="check"><input type="checkbox" id="chk-invert"> Invert <kbd>I</kbd></label>
+      <button id="btn-reset-view">Reset brightness / contrast</button>
+
+      <details open>
+        <summary>Where to click</summary>
+        <p>The <b>top of the condyle</b>: the highest point of the rounded head of the lower jaw,
+          sitting in the joint socket just in front of the ear. Follow the back edge of the jaw
+          (the ramus) upwards until it ends in a knob; click the top of that knob.</p>
+        <p>The patient's <b>right</b> side is on the image <b>left</b> (the "R" marker).</p>
+        <p>Click <b>Not visible</b> if you cannot see the knob's outline (cut off, hidden behind
+          the skull base). Don't guess: a wrong point teaches the model more harm than a missing one.</p>
+      </details>
+
+      <details>
+        <summary>Mouse and keys</summary>
+        <ul class="keys">
+          <li>Click: set the highlighted point (click again to move it)</li>
+          <li>Drag: move the image · Wheel: zoom</li>
+          <li><kbd>1</kbd> <kbd>2</kbd>: choose which point to set</li>
+          <li><kbd>Enter</kbd> save &amp; next · <kbd>←</kbd> <kbd>→</kbd> previous / next</li>
+          <li><kbd>N</kbd> not visible · <kbd>Del</kbd> clear point · <kbd>X</kbd> unusable</li>
+          <li><kbd>Q</kbd> <kbd>E</kbd> <kbd>W</kbd> zoom areas · <kbd>I</kbd> invert</li>
+        </ul>
+      </details>
+
+      <p class="footnote">Labels are saved to <code id="label-file"></code></p>
+    </aside>
+  </main>
+
+  <script src="/static/labeler.js"></script>
+</body>
+</html>

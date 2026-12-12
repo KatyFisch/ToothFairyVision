@@ -1,0 +1,109 @@
+/* Dark theme: X-rays are easier to judge on a dark surround. */
+:root {
+  --bg: #121317;
+  --panel: #1c1e24;
+  --border: #2c2f37;
+  --text: #e6e6e6;
+  --muted: #9a9ca3;
+  --accent: #4fc3f7;
+  --right: #ff7a59;   /* right condyle colour (also used in labeler.js) */
+  --left: #7ad97a;    /* left condyle colour */
+  --warn: #ffcc4d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
+}
+
+/* ---------- top bar ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.title { font-weight: 700; }
+.round-banner { background: var(--warn); color: #222; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+.image-info { display: flex; gap: 8px; align-items: center; }
+#image-name { font-family: ui-monospace, Consolas, monospace; }
+.split-badge, .status-badge { padding: 1px 7px; border-radius: 10px; font-size: 12px; background: var(--border); }
+.status-badge.done { background: #24563a; }
+.status-badge.unusable { background: #5a2a2a; }
+.progress { display: flex; align-items: center; gap: 8px; }
+.progress-bar { width: 160px; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+#progress-fill { height: 100%; width: 0; background: var(--accent); }
+.nav { display: flex; gap: 6px; margin-left: auto; }
+#jump { width: 64px; }
+
+/* ---------- main layout ---------- */
+.layout { flex: 1; display: flex; min-height: 0; }
+.viewer { flex: 1; position: relative; overflow: hidden; background: #000; }
+#canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+#canvas.dragging { cursor: grabbing; }
+.loading {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); pointer-events: none;
+}
+/* display:flex above would otherwise beat the "hidden" attribute */
+.loading[hidden], .warning[hidden] { display: none; }
+.warning {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  background: var(--warn); color: #222; padding: 6px 12px; border-radius: 6px; font-weight: 600;
+}
+
+.sidebar {
+  width: 300px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sidebar h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 10px 0 0; }
+.sidebar p { margin: 6px 0; color: #cfd0d4; }
+
+/* one row per landmark; the selected one is highlighted */
+.landmark-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.landmark-list li {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+}
+.landmark-list li.selected { border-color: var(--accent); background: #22303a; }
+.landmark-list .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.landmark-list .state { margin-left: auto; font-size: 12px; color: var(--muted); }
+.landmark-list .state.placed { color: var(--text); }
+
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+.row button { flex: 1; }
+.check, .slider { display: flex; align-items: center; gap: 8px; }
+.slider input { flex: 1; }
+
+button {
+  background: #2a2d35; color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit;
+}
+button:hover { background: #343844; }
+button.primary { background: #1f6f9c; border-color: #2a87bd; font-weight: 600; padding: 9px; }
+button.primary:hover { background: #2783b7; }
+input[type="number"] { background: #2a2d35; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px; }
+kbd {
+  font: 11px ui-monospace, Consolas, monospace; padding: 0 4px; border: 1px solid #555;
+  border-radius: 3px; color: var(--muted);
+}
+details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
+.keys { padding-left: 18px; margin: 6px 0; color: #cfd0d4; }
+.footnote { font-size: 12px; color: var(--muted) !important; margin-top: auto !important; }
+code { font-size: 12px; }

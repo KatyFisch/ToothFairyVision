@@ -6,6 +6,9 @@
 // coin per missing tooth / retained root.
 //
 // The confidence slider only filters boxes the page already has, so moving it is instant.
+//
+// If the server has the condyle landmark model, the answer also holds the top of both
+// condyles (the jaw joints); drawCondyles() marks them with a ring and a cross.
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -152,6 +155,7 @@ function setupControls() {
     refresh({ animateCoins: false });
   });
   $("show-labels").addEventListener("change", (e) => $("overlay").classList.toggle("no-labels", !e.target.checked));
+  $("show-condyles").addEventListener("change", (e) => $("overlay").classList.toggle("no-condyles", !e.target.checked));
 }
 
 // ---------------------------------------------------------------------------
@@ -227,9 +231,12 @@ async function analyze() {
     $("threshold").min = data.min_score;
     $("threshold").value = data.default_threshold;
     $("thr-value").textContent = data.default_threshold.toFixed(2);
-    $("run-info").textContent = `${data.detections.length} candidate boxes · ${data.seconds}s on ${data.device}`;
+    const condyleInfo = data.condyles.length ? ` · condyles ${data.condyle_seconds}s` : "";
+    $("run-info").textContent = `${data.detections.length} candidate boxes · ${data.seconds}s${condyleInfo} on ${data.device}`;
+    $("condyle-switch").hidden = data.condyles.length === 0;
     $("controls").hidden = false;
     drawBoxes();
+    drawCondyles();
     refresh({ animateCoins: true });
   } catch (err) {
     say(`<span class="error">Something went wrong: ${escapeHtml(err.message)}</span>`);
@@ -312,11 +319,74 @@ function drawBoxes() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Drawing the condyles (landmarks)
+// ---------------------------------------------------------------------------
+
+// One marker per condyle top: a ring with a small cross in the middle (the exact point) and a
+// tag "Condyle R 92%". Low-confidence points get a dashed ring and a "?" (see
+// CONDYLE_UNSURE_BELOW in server.py): the model did not find a convincing condyle there.
+// Drawn after the boxes, so they are on top.
+function drawCondyles() {
+  const { width, condyles, condyle_unsure_below: unsureBelow } = state.result;
+  const svg = $("overlay");
+  const r = width / 65;               // ring radius in image pixels (~63 px on a 4124-wide OPG)
+  const fontSize = Math.max(12, width / 105);
+
+  condyles.forEach((c) => {
+    const unsure = c.confidence < unsureBelow;
+    const g = document.createElementNS(SVG_NS, "g");
+    g.classList.add("condyle");
+    if (unsure) g.classList.add("unsure");
+
+    const ring = document.createElementNS(SVG_NS, "circle");
+    Object.entries({ cx: c.x, cy: c.y, r }).forEach(([k, v]) => ring.setAttribute(k, v));
+    ring.setAttribute("stroke-width", r / 6);
+    g.appendChild(ring);
+    // The cross marks the predicted point itself.
+    [[-1, 0, 1, 0], [0, -1, 0, 1]].forEach(([ax, ay, bx, by]) => {
+      const line = document.createElementNS(SVG_NS, "line");
+      const k = r * 0.45;
+      Object.entries({ x1: c.x + ax * k, y1: c.y + ay * k, x2: c.x + bx * k, y2: c.y + by * k })
+        .forEach(([key, v]) => line.setAttribute(key, v));
+      line.setAttribute("stroke-width", r / 8);
+      g.appendChild(line);
+    });
+
+    const text = document.createElementNS(SVG_NS, "text");
+    text.textContent = `Condyle ${c.side}${unsure ? "?" : ""} ${Math.round(c.confidence * 100)}%`;
+    text.setAttribute("font-size", fontSize);
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("x", c.x);
+    text.setAttribute("y", c.y + r + fontSize * 1.1); // below the ring (the condyle top is near the image top)
+    text.classList.add("condyle-tag");
+    g.appendChild(text);
+    svg.appendChild(g);
+
+    g.addEventListener("mousemove", (e) => showCondyleTooltip(e, c, unsure));
+    g.addEventListener("mouseleave", hideTooltip);
+  });
+}
+
+function showCondyleTooltip(event, c, unsure) {
+  const side = c.side === "R" ? "right" : "left";
+  const note = unsure
+    ? "<br>⚠ unsure: the model found no clear condyle here, check by eye"
+    : "";
+  placeTooltip(event, `<strong style="color:#7ef9ff">Condyle top (patient's ${side})</strong><br>
+    Landmark model confidence ${(c.confidence * 100).toFixed(0)}%${note}`);
+}
+
 function showTooltip(event, d) {
+  placeTooltip(event, `<strong style="color:${CLASS_COLORS[d.label]}">${escapeHtml(d.label)}</strong><br>
+    Confidence ${(d.score * 100).toFixed(1)}%${isCoin(d.label) ? "<br>🪙 one silver coin" : ""}`);
+}
+
+// Shows the tooltip with the given HTML next to the mouse, inside the viewer.
+function placeTooltip(event, html) {
   const tip = $("tooltip");
   const rect = $("viewer").getBoundingClientRect();
-  tip.innerHTML = `<strong style="color:${CLASS_COLORS[d.label]}">${escapeHtml(d.label)}</strong><br>
-    Confidence ${(d.score * 100).toFixed(1)}%${isCoin(d.label) ? "<br>🪙 one silver coin" : ""}`;
+  tip.innerHTML = html;
   tip.hidden = false;
   let x = event.clientX - rect.left + 14;
   const y = event.clientY - rect.top + 14;

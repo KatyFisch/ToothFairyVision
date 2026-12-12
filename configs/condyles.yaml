@@ -1,0 +1,47 @@
+# Condyle landmark model (heatmap U-Net, see src/toothfairyvision/condyle_model.py).
+# Used by `uv run tfv-train-condyles --config configs/condyles.yaml`.
+# Relative paths are resolved from the project root.
+
+name: condyles               # output files: models/condyles.pth, outputs/condyles_*.csv
+seed: 42
+
+data:
+  image_dir: data/PanoraDent/images
+  label_file: annotations/condyles/labels.json
+  queue_file: annotations/condyles/queue.json      # holds the train / valid / test split of each image
+  repeat_file: annotations/condyles/labels_repeat.json   # your 2nd round, for the human-error comparison
+
+model:
+  # "unet": ResNet-50 encoder + decoder with skip connections, heatmap 640 x 640 (default).
+  # "simple_baseline": ResNet-50 + 3 transposed convs, heatmap 160 x 160 (the first model).
+  architecture: unet
+  input_size: 640            # crops are resized to 640 x 640
+  pretrained: true           # ImageNet weights for the ResNet-50 encoder
+  # Width of the Gaussian target blob, in CROP pixels (the same for both architectures).
+  # 8 crop px; for a 4124-wide image (crop 1237 px wide -> 640) that is about 15 original
+  # pixels, similar to how far apart your own two clicks were.
+  sigma_px: 8.0
+
+train:
+  epochs: 60
+  # Crops per step. The U-Net's full-size (640 x 640) decoder needs much more memory than the
+  # Simple Baseline: batch 16 ran out of GPU memory (>9.5 GB), so 8. (Simple Baseline: 16 fits.)
+  batch_size: 8
+  lr: 0.0005                 # peak learning rate for AdamW
+  weight_decay: 0.0001
+  warmup_epochs: 2           # linear warm-up, then cosine decay (training.build_optimizer_and_scheduler)
+  amp: true                  # mixed precision on CUDA
+  # Validation measure that picks the epoch to keep: mean_px, median_px, p90_px (smaller is better)
+  # or within_10px / within_20px / within_40px (larger is better). The mean reacts strongly to
+  # one failed image (OPG_0123 decided it for the first model); the median does not.
+  select_best_by: median_px
+  max_gpu_memory_fraction: 0.8
+
+augment:
+  shift_x: 0.03              # random crop shift: up to 3 % of the image width ...
+  shift_y: 0.05              # ... and 5 % of the height
+  scale: 0.10                # random zoom 90 % - 110 %
+  intensity_p: 0.8           # probability of a brightness / contrast / gamma change
+  brightness: 0.10
+  contrast: 0.20
+  gamma: 0.25

@@ -13,7 +13,8 @@ How the pieces fit together
 
   - ``GET  /api/models``   which detectors can be used (Faster R-CNN, YOLO if installed)
   - ``GET  /api/samples``  the example X-rays shown in the gallery (``static/samples/samples.json``)
-  - ``POST /api/analyze``  run a detector on an uploaded image or on a sample
+  - ``POST /api/analyze``  run a detector on an uploaded image or on a sample; if the
+    condyle model exists, the answer also holds the two condyle tops (landmarks)
 
 * **The browser** (``static/index.html``, ``app.js``, ``style.css``) draws the boxes,
   the legend, the confidence slider and the tooth fairy animation. The server only
@@ -41,6 +42,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
+from toothfairyvision.condyle_data import FLIPPED, make_crop
+from toothfairyvision.condyle_model import decode_heatmaps, load_condyle_checkpoint
+from toothfairyvision.condyle_train import predict_heatmaps
+from toothfairyvision.landmarks import LANDMARKS
 from toothfairyvision.models import load_checkpoint
 from toothfairyvision.panoradent_data import get_device
 
@@ -56,6 +61,11 @@ SAMPLES_DIR = STATIC_DIR / "samples"
 FASTER_RCNN_CHECKPOINT = PROJECT_ROOT / "models" / "faster_rcnn.pth"
 YOLO_WEIGHTS = PROJECT_ROOT / "runs" / "yolo11m_1280" / "weights" / "best.pt"
 YOLO_IMGSZ = 1280  # the image size YOLO was trained with (runs/yolo11m_1280/args.yaml)
+# The condyle landmark model (notebooks/04_condyle_landmarks.ipynb or `uv run tfv-train-condyles`).
+CONDYLE_CHECKPOINT = PROJECT_ROOT / "models" / "condyles.pth"
+# Condyle points below this confidence (heatmap peak) are drawn as "unsure". On the validation
+# set the clear failures had confidences around 0.02, normal points around 0.9.
+CONDYLE_UNSURE_BELOW = 0.3
 
 # Boxes below this score are not even sent to the page. It is also the lowest
 # value of the confidence slider.
@@ -155,6 +165,49 @@ def yolo_available() -> bool:
     return True
 
 
+class CondyleLocator:
+    """
+    Finds the top of both condyles (the jaw joints) with the heatmap model from
+    ``condyle_model.py``, exactly as in the notebook:
+
+    1. cut the standard crop around each upper corner of the image (the image-left crop is
+       mirrored, as in training, so both look like the same side),
+    2. let the network paint a heatmap for each crop (without the flip test, see ``predict``),
+    3. take the peak of each heatmap (sub-pixel), map it back to image pixels; the peak
+       height is the confidence.
+
+    Works on any image, but it was only trained on PanoraDent OPGs: on other images
+    expect low confidences (shown as "unsure" in the page).
+    """
+
+    def __init__(self, checkpoint_path: Path, device: torch.device):
+        self.device = device
+        self.model, checkpoint = load_condyle_checkpoint(checkpoint_path, device)
+        self.input_size = checkpoint["config"]["model"]["input_size"]
+        self.architecture = checkpoint["config"]["model"].get("architecture", "simple_baseline")
+
+    def predict(self, image: Image.Image) -> list[dict]:
+        grey = image.convert("L")  # the model was trained on greyscale crops
+        crops = [make_crop(grey, landmark, self.input_size) for landmark in LANDMARKS]
+        batch = torch.stack([tensor for tensor, _ in crops])
+        # No flip test: on the validation set it made the U-Net slightly worse (median 6.7
+        # instead of 6.0 px). The network never saw mirrored crops in training, see the notebook.
+        heatmaps = predict_heatmaps(self.model, batch, self.device, flip_test=False)
+        points, confidences = decode_heatmaps(heatmaps, self.model.stride)
+        results = []
+        for landmark, (_, crop), (u, v), confidence in zip(LANDMARKS, crops, points.tolist(), confidences.tolist()):
+            x, y = crop.from_crop(u, v)  # crop pixels -> image pixels (undoes resize and mirroring)
+            results.append({
+                "landmark": landmark,
+                # PanoraDent images show the patient's right on the image's left (the mirrored crop).
+                "side": "R" if not FLIPPED[landmark] else "L",
+                "x": x,
+                "y": y,
+                "confidence": confidence,
+            })
+        return results
+
+
 class DetectorRegistry:
     """
     Loads each detector the first time it is needed and keeps it in memory.
@@ -166,7 +219,25 @@ class DetectorRegistry:
     def __init__(self):
         self.device = get_device()
         self._detectors = {}
+        self._condyles = None  # CondyleLocator, loaded on first use
+        self._condyles_modified = None  # modification time of the checkpoint we loaded
         self._lock = threading.Lock()
+
+    def condyles_available(self) -> bool:
+        return CONDYLE_CHECKPOINT.exists()
+
+    def condyle_locator(self) -> "CondyleLocator":
+        # Reload whenever models/condyles.pth has changed since we loaded it (its
+        # modification time is different). Training writes a new best epoch into that
+        # file while the app may already be running; without this check the app would
+        # keep using whatever (possibly untrained) model was there when it started.
+        modified = CONDYLE_CHECKPOINT.stat().st_mtime
+        if self._condyles is None or self._condyles_modified != modified:
+            if self._condyles is not None:
+                print(f"{CONDYLE_CHECKPOINT.name} has changed: reloading the condyle model.")
+            self._condyles = CondyleLocator(CONDYLE_CHECKPOINT, self.device)
+            self._condyles_modified = modified
+        return self._condyles
 
     def available(self) -> list[dict]:
         models = []
@@ -194,6 +265,17 @@ class DetectorRegistry:
             detections = detector.predict(image)
             seconds = time.perf_counter() - start
         return detections, detector.default_threshold, seconds
+
+    def predict_condyles(self, image: Image.Image) -> tuple[list[dict], float]:
+        """Returns (the two condyle points, seconds); ([], 0) if there is no condyle model."""
+        if not self.condyles_available():
+            return [], 0.0
+        with self._lock:
+            locator = self.condyle_locator()
+            start = time.perf_counter()
+            condyles = locator.predict(image)
+            seconds = time.perf_counter() - start
+        return condyles, seconds
 
 
 # ---------------------------------------------------------------------------
@@ -263,9 +345,10 @@ def analyze(
     else:
         raise HTTPException(status_code=400, detail="Send either an image file or a sample_id.")
 
-    # 2. Run the detector.
+    # 2. Run the detector, then the condyle model (if it was trained).
     detections, default_threshold, seconds = registry.predict(model, image)
     detections.sort(key=lambda d: d["score"], reverse=True)
+    condyles, condyle_seconds = registry.predict_condyles(image)
 
     # 3. Send back numbers only; the page draws everything.
     return {
@@ -281,6 +364,13 @@ def analyze(
             {"label": d["label"], "score": round(d["score"], 4), "box": [round(v, 1) for v in d["box"]]}
             for d in detections
         ],
+        "condyles": [
+            {"landmark": c["landmark"], "side": c["side"], "x": round(c["x"], 1), "y": round(c["y"], 1),
+             "confidence": round(c["confidence"], 3)}
+            for c in condyles
+        ],
+        "condyle_unsure_below": CONDYLE_UNSURE_BELOW,
+        "condyle_seconds": round(condyle_seconds, 2),
     }
 
 
@@ -304,6 +394,11 @@ def main():
     # The very first run on the GPU is slow (~15 s: CUDA picks its algorithms then), so
     # do it once on a blank image now instead of on the user's first click.
     detector.predict(Image.new("RGB", (2048, 1024)))
+    if registry.condyles_available():
+        print("Loading the condyle model ...")
+        registry.condyle_locator().predict(Image.new("RGB", (2048, 1024)))  # same warm-up
+    else:
+        print(f"No condyle model at {CONDYLE_CHECKPOINT}: condyles are not shown.")
     print(f"Open http://127.0.0.1:{args.port} in your browser (Ctrl+C to stop).")
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 

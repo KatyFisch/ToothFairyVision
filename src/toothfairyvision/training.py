@@ -61,6 +61,29 @@ def limit_gpu_memory(device, fraction):
         total_gb = torch.cuda.get_device_properties(index).total_memory / 2**30
         print(f"GPU memory capped at {fraction:.0%} of {total_gb:.1f} GB = {fraction * total_gb:.1f} GB")
 
+        # The cap only limits THIS process. If another program (a second notebook, a
+        # training in a terminal) already holds GPU memory, both together can still overflow
+        # the card, and then every epoch crawls (it happened: 3 epochs took 40 minutes instead
+        # of 1). So stop right away if the memory we may need is not actually free.
+        # device_memory_used asks the NVIDIA driver (NVML) and counts every program on the card.
+        # (torch.cuda.mem_get_info does not: on Windows it ignores other programs' memory.)
+        try:
+            used_gb = torch.cuda.device_memory_used(index) / 2**30
+            # Memory this process already holds (e.g. a notebook cell rerun after an earlier
+            # training) is ours to reuse, so it does not count as "used by another program".
+            torch.cuda.empty_cache()
+            own_gb = torch.cuda.memory_reserved(index) / 2**30
+            free_gb = total_gb - used_gb + own_gb
+        except Exception:  # NVML not available: skip the check rather than block training
+            return
+        if free_gb < fraction * total_gb:
+            raise RuntimeError(
+                f"Only {free_gb:.1f} GB of GPU memory are free, but this training may use "
+                f"{fraction * total_gb:.1f} GB. Another program is using the GPU, probably a second "
+                "notebook kernel or training run. Stop it (in a notebook: Restart or Shut Down the "
+                "kernel) and start again; otherwise the training would run many times slower."
+            )
+
 
 def _amp_enabled(use_amp, device):
     """Mixed precision (float16) is only used on CUDA GPUs; on CPU/MPS we run in float32."""

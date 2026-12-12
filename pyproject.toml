@@ -26,8 +26,13 @@ dependencies = [
 [project.scripts]
 tfv-train = "toothfairyvision.train:main"
 tfv-evaluate = "toothfairyvision.evaluate:main"
+# Condyle landmark model: `uv run tfv-train-condyles`, `uv run tfv-evaluate-condyles --split valid`
+tfv-train-condyles = "toothfairyvision.condyle_train:main"
+tfv-evaluate-condyles = "toothfairyvision.condyle_train:evaluate_main"
 # Local web app (needs the "app" group): `uv run --group app tfv-app`, then open http://127.0.0.1:8000
 tfv-app = "toothfairyvision.app.server:main"
+# Landmark labelling tool (also needs the "app" group): `uv run --group app tfv-label`, then open http://127.0.0.1:8001
+tfv-label = "toothfairyvision.labeler.server:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

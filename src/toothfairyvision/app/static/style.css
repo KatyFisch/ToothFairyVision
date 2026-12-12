@@ -178,6 +178,18 @@ select, input[type=number] {
 .det .pill rect { fill: var(--c); }
 .det .pill text { fill: #0b1026; font-weight: 700; }
 #overlay.no-labels .pill { display: none; }
+
+/* Condyle landmarks: cyan ring + cross; dashed and faded when the model is unsure. */
+.condyle circle { fill: none; stroke: #7ef9ff; filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.9)); }
+.condyle line { stroke: #7ef9ff; }
+.condyle .condyle-tag { fill: #7ef9ff; font-weight: 700; paint-order: stroke; stroke: #0b1026; stroke-width: 4px; }
+.condyle.unsure { opacity: 0.75; }
+.condyle.unsure circle { stroke-dasharray: 6 5; stroke: #ffd36b; }
+.condyle.unsure line { stroke: #ffd36b; }
+.condyle.unsure .condyle-tag { fill: #ffd36b; }
+.condyle:hover circle { stroke-width: 6; }
+#overlay.no-condyles .condyle { display: none; }
+#overlay.no-labels .condyle-tag { display: none; }
 .det.dim { opacity: .12 !important; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes fadein { to { opacity: 1; } }

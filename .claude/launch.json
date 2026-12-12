@@ -4,8 +4,54 @@
     {
       "name": "toothfairyvision-app",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "--group", "app", "tfv-app"],
+      "runtimeArgs": [
+        "run",
+        "--group",
+        "app",
+        "tfv-app"
+      ],
       "port": 8000
+    },
+    {
+      "name": "condyle-labeler",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--group",
+        "app",
+        "tfv-label"
+      ],
+      "port": 8001
+    },
+    {
+      "name": "condyle-labeler-repeat",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--group",
+        "app",
+        "tfv-label",
+        "--repeat",
+        "--port",
+        "8002"
+      ],
+      "port": 8002
+    },
+    {
+      "name": "toothfairyvision-app-cpu",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--group",
+        "app",
+        "tfv-app",
+        "--port",
+        "8003"
+      ],
+      "env": {
+        "CUDA_VISIBLE_DEVICES": "-1"
+      },
+      "port": 8003
     }
   ]
 }
