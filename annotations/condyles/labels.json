@@ -4503,6 +4503,756 @@
       },
       "seconds": 18.4,
       "labeled_at": "2026-12-12T16:18:31"
+    },
+    "OPG_0115.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 412.2,
+        "y": 246.7,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3520.3,
+        "y": 97.5,
+        "visible": true
+      },
+      "seconds": 65.0,
+      "labeled_at": "2026-12-13T09:03:06"
+    },
+    "OPG_0159.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 719.0,
+        "y": 855.9,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3574.9,
+        "y": 761.9,
+        "visible": true
+      },
+      "seconds": 6.7,
+      "labeled_at": "2026-12-13T09:03:12"
+    },
+    "OPG_0587.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 136.5,
+        "y": 774.0,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": null,
+        "y": null,
+        "visible": false
+      },
+      "seconds": 12.2,
+      "labeled_at": "2026-12-13T09:03:25"
+    },
+    "OPG_0489.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 114.5,
+        "y": 926.6,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1987.7,
+        "y": 907.0,
+        "visible": true
+      },
+      "seconds": 27.8,
+      "labeled_at": "2026-12-13T09:03:52"
+    },
+    "OPG_1062.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 497.5,
+        "y": 777.0,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3274.6,
+        "y": 655.7,
+        "visible": true
+      },
+      "seconds": 6.8,
+      "labeled_at": "2026-12-13T09:03:59"
+    },
+    "OPG_0055.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 546.1,
+        "y": 998.5,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3629.5,
+        "y": 1010.6,
+        "visible": true
+      },
+      "seconds": 12.3,
+      "labeled_at": "2026-12-13T09:04:12"
+    },
+    "OPG_0886.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 618.9,
+        "y": 646.6,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3435.3,
+        "y": 598.0,
+        "visible": true
+      },
+      "seconds": 4.1,
+      "labeled_at": "2026-12-13T09:04:16"
+    },
+    "OPG_0915.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 473.3,
+        "y": 267.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3520.3,
+        "y": 394.8,
+        "visible": true
+      },
+      "seconds": 4.3,
+      "labeled_at": "2026-12-13T09:04:20"
+    },
+    "OPG_0068.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": null,
+        "y": null,
+        "visible": false
+      },
+      "condyle_left": {
+        "x": 3744.8,
+        "y": 722.4,
+        "visible": true
+      },
+      "seconds": 14.2,
+      "labeled_at": "2026-12-13T09:04:34"
+    },
+    "OPG_0943.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 397.4,
+        "y": 595.0,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3753.9,
+        "y": 446.4,
+        "visible": true
+      },
+      "seconds": 5.7,
+      "labeled_at": "2026-12-13T09:04:40"
+    },
+    "OPG_0889.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 388.3,
+        "y": 279.5,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3623.4,
+        "y": 501.0,
+        "visible": true
+      },
+      "seconds": 4.1,
+      "labeled_at": "2026-12-13T09:04:44"
+    },
+    "OPG_0884.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 670.5,
+        "y": 482.8,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3371.6,
+        "y": 501.0,
+        "visible": true
+      },
+      "seconds": 3.5,
+      "labeled_at": "2026-12-13T09:04:48"
+    },
+    "OPG_1097.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 94.9,
+        "y": 332.1,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1873.2,
+        "y": 216.1,
+        "visible": true
+      },
+      "seconds": 5.6,
+      "labeled_at": "2026-12-13T09:04:53"
+    },
+    "OPG_0237.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 339.8,
+        "y": 306.8,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3714.4,
+        "y": 507.0,
+        "visible": true
+      },
+      "seconds": 6.3,
+      "labeled_at": "2026-12-13T09:05:00"
+    },
+    "OPG_0415.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 364.0,
+        "y": 519.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3696.2,
+        "y": 513.1,
+        "visible": true
+      },
+      "seconds": 8.3,
+      "labeled_at": "2026-12-13T09:05:08"
+    },
+    "OPG_0682.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 479.3,
+        "y": 470.6,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3835.8,
+        "y": 494.9,
+        "visible": true
+      },
+      "seconds": 4.6,
+      "labeled_at": "2026-12-13T09:05:13"
+    },
+    "OPG_1213.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": null,
+        "y": null,
+        "visible": false
+      },
+      "condyle_left": {
+        "x": 3747.8,
+        "y": 121.7,
+        "visible": true
+      },
+      "seconds": 22.6,
+      "labeled_at": "2026-12-13T09:05:35"
+    },
+    "OPG_0456.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 497.5,
+        "y": 258.3,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3629.5,
+        "y": 294.7,
+        "visible": true
+      },
+      "seconds": 5.8,
+      "labeled_at": "2026-12-13T09:05:41"
+    },
+    "OPG_0808.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 206.3,
+        "y": 288.6,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3914.7,
+        "y": 282.5,
+        "visible": true
+      },
+      "seconds": 4.5,
+      "labeled_at": "2026-12-13T09:05:45"
+    },
+    "OPG_0837.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": null,
+        "y": null,
+        "visible": false
+      },
+      "condyle_left": {
+        "x": 3854.0,
+        "y": 394.8,
+        "visible": true
+      },
+      "seconds": 16.6,
+      "labeled_at": "2026-12-13T09:06:02"
+    },
+    "OPG_0090.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 555.2,
+        "y": 610.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3502.1,
+        "y": 531.3,
+        "visible": true
+      },
+      "seconds": 4.2,
+      "labeled_at": "2026-12-13T09:06:06"
+    },
+    "OPG_0777.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 697.8,
+        "y": 567.7,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3365.6,
+        "y": 561.6,
+        "visible": true
+      },
+      "seconds": 4.1,
+      "labeled_at": "2026-12-13T09:06:10"
+    },
+    "OPG_0112.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 552.1,
+        "y": 725.5,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3477.8,
+        "y": 795.2,
+        "visible": true
+      },
+      "seconds": 4.7,
+      "labeled_at": "2026-12-13T09:06:15"
+    },
+    "OPG_0491.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 75.3,
+        "y": 185.0,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 2016.4,
+        "y": 236.3,
+        "visible": true
+      },
+      "seconds": 4.3,
+      "labeled_at": "2026-12-13T09:06:19"
+    },
+    "OPG_0223.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 167.2,
+        "y": 172.5,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1856.7,
+        "y": 134.8,
+        "visible": true
+      },
+      "seconds": 4.2,
+      "labeled_at": "2026-12-13T09:06:24"
+    },
+    "OPG_0494.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 509.7,
+        "y": 692.1,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3711.4,
+        "y": 701.2,
+        "visible": true
+      },
+      "seconds": 3.7,
+      "labeled_at": "2026-12-13T09:06:27"
+    },
+    "OPG_0282.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": null,
+        "y": null,
+        "visible": false
+      },
+      "condyle_left": {
+        "x": 3750.8,
+        "y": 388.7,
+        "visible": true
+      },
+      "seconds": 10.9,
+      "labeled_at": "2026-12-13T09:06:38"
+    },
+    "OPG_0117.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 479.3,
+        "y": 652.6,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3629.5,
+        "y": 570.7,
+        "visible": true
+      },
+      "seconds": 7.3,
+      "labeled_at": "2026-12-13T09:06:46"
+    },
+    "OPG_0084.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 200.2,
+        "y": 361.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3684.1,
+        "y": 331.1,
+        "visible": true
+      },
+      "seconds": 4.4,
+      "labeled_at": "2026-12-13T09:06:50"
+    },
+    "OPG_0518.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 594.6,
+        "y": 816.5,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3538.5,
+        "y": 761.9,
+        "visible": true
+      },
+      "seconds": 5.2,
+      "labeled_at": "2026-12-13T09:06:55"
+    },
+    "OPG_1022.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 612.8,
+        "y": 252.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3644.7,
+        "y": 143.0,
+        "visible": true
+      },
+      "seconds": 6.4,
+      "labeled_at": "2026-12-13T09:07:02"
+    },
+    "OPG_1052.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 354.9,
+        "y": 537.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3720.5,
+        "y": 585.9,
+        "visible": true
+      },
+      "seconds": 4.5,
+      "labeled_at": "2026-12-13T09:07:06"
+    },
+    "OPG_0326.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 126.6,
+        "y": 226.5,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1837.1,
+        "y": 214.5,
+        "visible": true
+      },
+      "seconds": 4.2,
+      "labeled_at": "2026-12-13T09:07:10"
+    },
+    "OPG_0339.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 673.5,
+        "y": 628.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3462.6,
+        "y": 519.2,
+        "visible": true
+      },
+      "seconds": 3.6,
+      "labeled_at": "2026-12-13T09:07:14"
+    },
+    "OPG_1265.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 117.5,
+        "y": 128.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1941.0,
+        "y": 113.1,
+        "visible": true
+      },
+      "seconds": 3.9,
+      "labeled_at": "2026-12-13T09:07:18"
+    },
+    "OPG_0614.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 339.8,
+        "y": 361.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3802.4,
+        "y": 367.5,
+        "visible": true
+      },
+      "seconds": 4.6,
+      "labeled_at": "2026-12-13T09:07:23"
+    },
+    "OPG_0894.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 138.6,
+        "y": 101.1,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1886.8,
+        "y": 89.1,
+        "visible": true
+      },
+      "seconds": 4.2,
+      "labeled_at": "2026-12-13T09:07:27"
+    },
+    "OPG_0346.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 49.7,
+        "y": 159.1,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 2016.4,
+        "y": 187.7,
+        "visible": true
+      },
+      "seconds": 5.0,
+      "labeled_at": "2026-12-13T09:07:32"
+    },
+    "OPG_1031.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 500.6,
+        "y": 937.8,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3726.6,
+        "y": 1037.9,
+        "visible": true
+      },
+      "seconds": 5.0,
+      "labeled_at": "2026-12-13T09:07:37"
+    },
+    "OPG_1076.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 327.6,
+        "y": 343.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3860.1,
+        "y": 382.6,
+        "visible": true
+      },
+      "seconds": 3.8,
+      "labeled_at": "2026-12-13T09:07:41"
+    },
+    "OPG_0512.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 491.5,
+        "y": 664.8,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3353.4,
+        "y": 567.7,
+        "visible": true
+      },
+      "seconds": 7.1,
+      "labeled_at": "2026-12-13T09:07:48"
+    },
+    "OPG_0632.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 555.2,
+        "y": 655.7,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3556.7,
+        "y": 616.2,
+        "visible": true
+      },
+      "seconds": 3.8,
+      "labeled_at": "2026-12-13T09:07:52"
+    },
+    "OPG_0770.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 418.7,
+        "y": 267.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3662.9,
+        "y": 337.1,
+        "visible": true
+      },
+      "seconds": 3.4,
+      "labeled_at": "2026-12-13T09:07:55"
+    },
+    "OPG_0324.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 488.4,
+        "y": 297.7,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3696.2,
+        "y": 318.9,
+        "visible": true
+      },
+      "seconds": 12.0,
+      "labeled_at": "2026-12-13T09:08:07"
+    },
+    "OPG_1220.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 159.7,
+        "y": 421.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 1877.8,
+        "y": 428.7,
+        "visible": true
+      },
+      "seconds": 5.4,
+      "labeled_at": "2026-12-13T09:08:12"
+    },
+    "OPG_1064.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 512.7,
+        "y": 473.7,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3714.4,
+        "y": 434.2,
+        "visible": true
+      },
+      "seconds": 5.2,
+      "labeled_at": "2026-12-13T09:08:18"
+    },
+    "OPG_1125.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 133.5,
+        "y": 783.1,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3817.6,
+        "y": 755.8,
+        "visible": true
+      },
+      "seconds": 4.7,
+      "labeled_at": "2026-12-13T09:08:22"
+    },
+    "OPG_0902.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 474.4,
+        "y": 661.4,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3477.8,
+        "y": 631.4,
+        "visible": true
+      },
+      "seconds": 14.3,
+      "labeled_at": "2026-12-13T09:08:37"
+    },
+    "OPG_0530.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 664.4,
+        "y": 689.1,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3368.6,
+        "y": 649.6,
+        "visible": true
+      },
+      "seconds": 3.9,
+      "labeled_at": "2026-12-13T09:08:41"
+    },
+    "OPG_0042.jpg": {
+      "unusable": false,
+      "condyle_right": {
+        "x": 497.5,
+        "y": 613.2,
+        "visible": true
+      },
+      "condyle_left": {
+        "x": 3641.6,
+        "y": 543.4,
+        "visible": true
+      },
+      "seconds": 5.5,
+      "labeled_at": "2026-12-13T09:08:46"
     }
   }
 }

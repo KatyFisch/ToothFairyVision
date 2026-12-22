@@ -1,0 +1,47 @@
+# Condyle landmark model on WHOLE X-rays (see src/toothfairyvision/condyle_full.py):
+# the U-Net sees the full image and paints one heatmap per condyle.
+# Compare with configs/condyles.yaml (crops). Everything not mentioned here is the same.
+# Used by `uv run tfv-train-condyles --config configs/condyles_full.yaml`.
+
+name: condyles_full          # output files: models/condyles_full.pth, outputs/condyles_full_*.csv
+seed: 42
+
+data:
+  image_dir: data/PanoraDent/images
+  label_file: annotations/condyles/labels.json
+  queue_file: annotations/condyles/queue.json
+  repeat_file: annotations/condyles/labels_repeat.json
+
+model:
+  architecture: unet
+  input: full                # "crops" (default) or "full"
+  # Network input (width, height). Both must be divisible by 32 (5 halvings in ResNet-50).
+  # PanoraDent X-rays are about twice as wide as high; 4124 px wide -> 1280: 3.2 original
+  # px per input px (crops: about 1.9). 1280 x 640 has twice the pixels of a 640 x 640 crop.
+  input_size: [1280, 640]
+  pretrained: true
+  # Blob width in INPUT pixels. 5 input px = 16 original px on a 4124-wide image, about the
+  # same as the crop model's 8 crop px (15 original px).
+  sigma_px: 5.0
+
+train:
+  epochs: 60
+  # One image is as many pixels as two crops, so half the crop model's batch (8) keeps the
+  # GPU memory the same.
+  batch_size: 4
+  lr: 0.0005
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  amp: true
+  select_best_by: median_px
+  max_gpu_memory_fraction: 0.8
+
+augment:
+  shift_x: 0.03              # random shift of the whole image: up to 3 % of the width ...
+  shift_y: 0.05              # ... and 5 % of the height
+  scale: 0.10                # random zoom 90 % - 110 %
+  flip_p: 0.5                # mirror left/right (and swap the two labels) half of the time
+  intensity_p: 0.8
+  brightness: 0.10
+  contrast: 0.20
+  gamma: 0.25

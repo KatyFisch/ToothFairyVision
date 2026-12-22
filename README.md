@@ -28,25 +28,31 @@ A YOLO11m baseline and the one-time test-set evaluation are still to do. More in
 ### Condyle landmarks
 
 PanoraDent has no landmarks, so I clicked the top of both condyles on 300 images with a small labelling tool
-(`tfv-label`): 200 training, 50 validation and 50 test images, using PanoraDent's split. 30 images were labelled
-a second time to measure how exactly a human repeats the click. The model cuts a crop around each upper corner
-of the X-ray and a U-Net (pretrained ResNet-50 encoder) paints a heatmap whose peak is the condyle top; the
-peak height is shown as confidence. Validation set, 99 points, errors in original image pixels (images are
-2048–4124 px wide):
+(`tfv-label`): 250 training (including 50 picked by active learning), 50 validation and 50 test images, using
+PanoraDent's split. 30 images were labelled a second time to measure how exactly a human repeats the click. A
+U-Net (pretrained ResNet-50 encoder) paints a heatmap whose peak is the condyle top; the peak height is shown as
+confidence. The app uses two steps: a U-Net on the whole X-ray says roughly where each condyle is, and its
+heatmap is cut out together with a crop of each upper corner as a 4th input channel for a precise crop U-Net
+(an ensemble of 3, heatmaps averaged). The widths of the Gaussian training targets were chosen with an Optuna
+search (`tfv-tune-condyles`: 7.4 px for the whole-X-ray model, 15.2 px for the crop models). Validation set,
+99 points, errors in original image pixels (images are 2048–4124 px wide; the same images chose the Gaussian
+widths, so the numbers are slightly optimistic):
 
 | | Median error | Within 20 px | Mean error |
 |---|---|---|---|
-| Always the average position (baseline) | 139 px | – | – |
-| Simple Baseline (ResNet-50 + deconvolutions) | 7.2 px | 91 % | 15.7 px |
-| **U-Net** (`configs/condyles.yaml`, used in the app) | **6.0 px** | 89 % | 23.5 px |
+| Always the average position (baseline) | 135 px | – | – |
+| Simple Baseline (ResNet-50 + deconvolutions, before the search) | 7.2 px | 91 % | 15.7 px |
+| U-Net on crops (`configs/condyles.yaml`) | 6.0 px | 93 % | 16.3 px |
+| U-Net on the whole X-ray (`configs/condyles_full_shared.yaml`) | 5.7 px | 92 % | 10.2 px |
+| Guided crop U-Net (both steps, one model) | 5.8 px | 94 % | 11.5 px |
+| **Guided crop U-Net, ensemble of 3** (used in the app) | 6.2 px | **95 %** | **8.8 px** |
 | Same person clicking twice (30 images) | 8.1 px | – | – |
 
-The U-Net is as precise as a repeated human click on typical images. The higher mean comes from a few images
-where it picks the wrong structure (OPG_0123: about 700 px off), usually with a low confidence, which the app
-shows as "unsure". Averaging with a mirrored copy of each crop ("flip test") lowered the mean to 18.8 px but
-made the median worse (6.7 px), so the app does not use it. Training, metrics, the best and worst images and an
-explanation of heatmaps, loss and network are in `notebooks/04_condyle_landmarks.ipynb`. The test set is not
-evaluated yet.
+The crop U-Net is as precise as a repeated human click on typical images, but on a few images it picks the
+wrong structure (up to about 750 px off) because it only sees one corner. The whole-X-ray model never makes
+such mistakes but sees less detail; the guided model combines both. Training, metrics, the best and worst images
+and an explanation of heatmaps, loss and network are in `notebooks/04_condyle_landmarks.ipynb`. The test set is
+not evaluated yet.
 
 ## Quick start
 
@@ -57,15 +63,17 @@ Needs [uv](https://docs.astral.sh/uv/); an NVIDIA GPU is recommended. Put
 uv sync                                                  # install
 uv run tfv-train --config configs/faster_rcnn.yaml       # train (~3 h) -> models/faster_rcnn.pth
 uv run tfv-evaluate --checkpoint models/faster_rcnn.pth --split valid
-uv run tfv-train-condyles                                # condyle U-Net (~25 min) -> models/condyles.pth
+uv run tfv-tune-condyles                                 # condyles: search the Gaussian widths (~14 h)
+# then run notebooks/04_condyle_landmarks.ipynb: trains all condyle models with the best widths (~4.5 h)
 
 uv sync --group app && uv run --group app tfv-app        # web app -> http://127.0.0.1:8000
 uv run --group app tfv-label                             # labelling tool -> http://127.0.0.1:8001
 ```
 
 The web app runs only on your computer. Upload an OPG or pick an example, press **Analyze**, then explore the
-boxes with the confidence slider and legend. Missing teeth and retained roots each earn a silver coin. If
-`models/condyles.pth` exists, the condyle tops are marked too (switch them off with **Condyles**).
+boxes with the confidence slider and legend. Missing teeth and retained roots each earn a silver coin. If the
+condyle models exist (`models/condyles_app.json`, written by the notebook), the condyle tops are marked too
+(switch them off with **Condyles**).
 
 ## Data and licences
 

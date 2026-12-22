@@ -1,0 +1,55 @@
+# Condyle landmark model on WHOLE X-rays with ONE SHARED heatmap (see condyle_full.py).
+# Differences to configs/condyles_full.yaml (one heatmap per condyle):
+#   * heatmaps: shared  -> one heatmap with a blob on each condyle. The network only has to
+#     learn "what does a condyle top look like", the same filters for both sides; the side
+#     follows from the image half the blob is in.
+#   * sigma_px 8 instead of 5 -> wider blobs; the labels are only about +-8 px exact anyway.
+# Used by `uv run tfv-train-condyles --config configs/condyles_full_shared.yaml`.
+
+name: condyles_full_shared   # output files: models/condyles_full_shared.pth, outputs/condyles_full_shared_*.csv
+seed: 42
+
+data:
+  image_dir: data/PanoraDent/images
+  label_file: annotations/condyles/labels.json
+  queue_file: annotations/condyles/queue.json
+  repeat_file: annotations/condyles/labels_repeat.json
+
+model:
+  architecture: unet
+  input: full                # "crops" (default) or "full"
+  heatmaps: shared           # "per_condyle" (default: 2 channels) or "shared" (1 channel, 2 blobs)
+  # Network input (width, height). Both must be divisible by 32 (5 halvings in ResNet-50).
+  # PanoraDent X-rays are about twice as wide as high; 4124 px wide -> 1280: 3.2 original
+  # px per input px (crops: about 1.9). 1280 x 640 has twice the pixels of a 640 x 640 crop.
+  input_size: [1280, 640]
+  pretrained: true
+  # Blob width in INPUT pixels. 8 input px = about 26 original px on a 4124-wide image
+  # (condyles_full: 5 = 16 px; crop model: 15 px). Wider blobs = more pixels that tell the
+  # network "close to the condyle", which makes learning easier; the sub-pixel decoding
+  # still finds the centre of a wide blob exactly. Two clicks of the same condyle by the
+  # same person differ by about 8 px (median), so a 16 px blob was stricter than the labels.
+  # The notebook replaces sigma_px with the hyperparameter search's result (outputs/tuning/best_sigmas.json).
+  sigma_px: 8.0
+
+train:
+  epochs: 60
+  # One image is as many pixels as two crops, so half the crop model's batch (8) keeps the
+  # GPU memory the same.
+  batch_size: 4
+  lr: 0.0005
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  amp: true
+  select_best_by: mean_capped_px   # see configs/condyles.yaml
+  max_gpu_memory_fraction: 0.8
+
+augment:
+  shift_x: 0.03              # random shift of the whole image: up to 3 % of the width ...
+  shift_y: 0.05              # ... and 5 % of the height
+  scale: 0.10                # random zoom 90 % - 110 %
+  flip_p: 0.5                # mirror left/right half of the time
+  intensity_p: 0.8
+  brightness: 0.10
+  contrast: 0.20
+  gamma: 0.25

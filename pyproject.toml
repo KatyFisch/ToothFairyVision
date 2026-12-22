@@ -11,6 +11,7 @@ dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "opencv-python>=5.1.0.95",
+    "optuna>=4.0",
     "pandas>=3.1.1",
     "pillow>=13.0.0",
     "pycocotools>=2.0.11",
@@ -29,6 +30,12 @@ tfv-evaluate = "toothfairyvision.evaluate:main"
 # Condyle landmark model: `uv run tfv-train-condyles`, `uv run tfv-evaluate-condyles --split valid`
 tfv-train-condyles = "toothfairyvision.condyle_train:main"
 tfv-evaluate-condyles = "toothfairyvision.condyle_train:evaluate_main"
+# Active learning: add the training images the condyle model finds hardest to the labelling queue
+tfv-pick-condyles = "toothfairyvision.condyle_active:main"
+# Two-step condyle model: the full-image model's heatmaps ("hints") for the guided crop model
+tfv-make-condyle-hints = "toothfairyvision.condyle_guided:main"
+# Optuna search for the condyle models' two Gaussian widths (sigma): `uv run tfv-tune-condyles`
+tfv-tune-condyles = "toothfairyvision.condyle_tune:main"
 # Local web app (needs the "app" group): `uv run --group app tfv-app`, then open http://127.0.0.1:8000
 tfv-app = "toothfairyvision.app.server:main"
 # Landmark labelling tool (also needs the "app" group): `uv run --group app tfv-label`, then open http://127.0.0.1:8001
