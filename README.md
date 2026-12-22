@@ -83,9 +83,12 @@ condyle models exist (`models/condyles_app.json`, written by the notebook), the 
 
 ## Data and licences
 
-* [PanoraDent](https://doi.org/10.17632/2w8ppb94s4.1) (Kohinoor et al., 2026), CC BY 4.0: 1,295 adult OPGs,
-  11 classes. Only the example images in the web app are included here. The condyle labels in
-  `annotations/condyles/` are my own.
+* My code and condyle labels (`annotations/condyles/`): [MIT](LICENSE). This does **not** cover the X-ray images,
+  which keep the licences below.
+* [PanoraDent](https://doi.org/10.17632/2w8ppb94s4.1) (Kohinoor et al., 2026), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+  1,295 adult OPGs, 11 classes. The dataset itself is not included here, but some of its X-rays appear in the web
+  app's examples, the demo, `docs/` and the notebook figures, partly resized or cropped and with boxes, markers or
+  heatmaps drawn on them.
 * The other example X-rays are from Wikimedia Commons (CC BY / CC BY-SA). Their credits are in
   `src/toothfairyvision/app/static/samples/samples.json` and are shown in the app.
 * The optional YOLO baseline uses Ultralytics (AGPL-3.0, `uv sync --group yolo`).

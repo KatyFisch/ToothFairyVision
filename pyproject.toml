@@ -3,6 +3,8 @@ name = "toothfairyvision"
 version = "0.1.0"
 description = "Object detection of dental findings (caries, missing teeth, impacted molars, ...) on panoramic radiographs, trained on the PanoraDent dataset."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Katharina", email = "17561951+KatyFisch@users.noreply.github.com" }
 ]

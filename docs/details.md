@@ -196,9 +196,11 @@ are installed, YOLO11m can be picked as well. The server only listens on this co
 
 ## Licences
 
-* Code: _choose a licence (e.g. MIT) and add a LICENSE file._
-* PanoraDent data: CC BY 4.0. Not included in this repository, except five validation images used as examples
-  in the web app (`src/toothfairyvision/app/static/samples/`).
+* My code and condyle labels (`annotations/condyles/`): [MIT](../LICENSE). This does **not** cover the X-ray images,
+  which keep the licences below.
+* PanoraDent data (Kohinoor et al., 2026): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The dataset itself is not included in this repository.
+  Some of its X-rays appear in the web app's examples (`src/toothfairyvision/app/static/samples/`), the demo, `docs/`
+  and the notebook figures, partly resized or cropped and with boxes, markers or heatmaps drawn on them.
 * The other example X-rays in the web app come from Wikimedia Commons (CC BY / CC BY-SA); author, licence and
   source of each are listed in `samples.json` there and shown in the app.
 * The optional YOLO comparison uses [Ultralytics](https://github.com/ultralytics/ultralytics), which is licensed
