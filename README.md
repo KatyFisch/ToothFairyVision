@@ -23,7 +23,7 @@ in brackets:
 | | mAP@0.5 | mAP@[.5:.95] | Sensitivity at 1 false positive / image |
 |---|---|---|---|
 | **Faster R-CNN** (ResNet-50 FPN, short side 1600) | 0.51 (0.52) | 0.20 (0.20) | 0.69 (0.71) |
-| YOLO11m baseline (1280) | 0.54 (0.52) | 0.20 (0.22) | 0.74 (0.70) |
+| YOLO11m baseline (1280) | 0.54 (0.52) | 0.20 (0.22) | 0.73 (0.69) |
 
 The two detectors are about equally good. More in [docs/details.md](docs/details.md).
 
@@ -39,7 +39,7 @@ heatmap is cut out together with a crop of each upper corner as a 4th input chan
 search (`tfv-tune-condyles`: 7.4 px for the whole-X-ray model, 15.2 px for the crop models).
 
 **Test set** (50 images, 100 points, evaluated once, only for the final ensemble), errors in original image pixels
-(images are 2048–4124 px wide): median **5.3 px**, mean 7.4 px, 94 % within 20 px, largest error 33 px. The same
+(images are 2048–4124 px wide): median **5.3 px**, mean 7.3 px, 94 % within 20 px, largest error 33 px. The same
 person clicking twice differs by a median of 8.1 px, so the model is about as consistent with my clicks as I am.
 
 The models were compared on the **validation set** (50 images, 99 points). These images also chose the Gaussian

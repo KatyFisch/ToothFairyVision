@@ -70,7 +70,7 @@ is cut out with a crop of each upper corner as a 4th input channel for a second 
 | Final ensemble, errors in original pixels | Points | Median | Mean | Within 10 px | Within 20 px | Largest |
 |---|---|---|---|---|---|---|
 | Validation | 99 | 6.2 | 8.8 | 77 % | 95 % | 117 |
-| **Test** (evaluated once) | 100 | **5.3** | 7.4 | 76 % | 94 % | 33 |
+| **Test** (evaluated once) | 100 | **5.3** | 7.3 | 76 % | 94 % | 33 |
 | Same person clicking twice (30 images) | 60 | 8.1 | 8.3 | 67 % | 98 % | 22 |
 
 The validation images also chose the Gaussian widths and the training epoch. The comparison of the single models is
