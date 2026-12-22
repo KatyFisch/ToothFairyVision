@@ -3,8 +3,8 @@
 Finds dental findings on **panoramic X-rays** (orthopantomograms, OPGs): missing teeth, retained roots, caries,
 root-canal-treated teeth, impacted wisdom teeth, periapical lesions and fractures. A Faster R-CNN trained on the
 public PanoraDent dataset, with a local web app where a tooth fairy pays one silver coin per lost tooth.
-A second model, a heatmap U-Net, finds the top of both **condyles** (the jaw joints), trained on 300 images
-I labelled myself.
+A second model, a heatmap U-Net, finds the top of both **condyles** (the jaw joints), trained and tested on
+350 images I labelled myself.
 
 ![Demo: the web app analyzing two panoramic X-rays](docs/demo.gif)
 
@@ -17,26 +17,33 @@ rings are the condyle tops found by the landmark model.</sub>
 
 ## Results
 
-Faster R-CNN (ResNet-50 FPN, short side 1600) on the validation set (191 images), 7 target classes:
+Test set (189 images), evaluated once after all decisions were final; 7 target classes, validation (191 images)
+in brackets:
 
-| mAP@0.5 | mAP@[.5:.95] | Sensitivity at 1 false positive / image |
-|---|---|---|
-| **0.52** | 0.20 | 0.71 (0.55 caries … 0.96 impacted molars) |
+| | mAP@0.5 | mAP@[.5:.95] | Sensitivity at 1 false positive / image |
+|---|---|---|---|
+| **Faster R-CNN** (ResNet-50 FPN, short side 1600) | 0.51 (0.52) | 0.20 (0.20) | 0.69 (0.71) |
+| YOLO11m baseline (1280) | 0.54 (0.52) | 0.20 (0.22) | 0.74 (0.70) |
 
-A YOLO11m baseline and the one-time test-set evaluation are still to do. More in [docs/details.md](docs/details.md).
+The two detectors are about equally good. More in [docs/details.md](docs/details.md).
 
 ### Condyle landmarks
 
-PanoraDent has no landmarks, so I clicked the top of both condyles on 300 images with a small labelling tool
+PanoraDent has no landmarks, so I clicked the top of both condyles on 350 images with a small labelling tool
 (`tfv-label`): 250 training (including 50 picked by active learning), 50 validation and 50 test images, using
 PanoraDent's split. 30 images were labelled a second time to measure how exactly a human repeats the click. A
 U-Net (pretrained ResNet-50 encoder) paints a heatmap whose peak is the condyle top; the peak height is shown as
 confidence. The app uses two steps: a U-Net on the whole X-ray says roughly where each condyle is, and its
 heatmap is cut out together with a crop of each upper corner as a 4th input channel for a precise crop U-Net
 (an ensemble of 3, heatmaps averaged). The widths of the Gaussian training targets were chosen with an Optuna
-search (`tfv-tune-condyles`: 7.4 px for the whole-X-ray model, 15.2 px for the crop models). Validation set,
-99 points, errors in original image pixels (images are 2048–4124 px wide; the same images chose the Gaussian
-widths, so the numbers are slightly optimistic):
+search (`tfv-tune-condyles`: 7.4 px for the whole-X-ray model, 15.2 px for the crop models).
+
+**Test set** (50 images, 100 points, evaluated once, only for the final ensemble), errors in original image pixels
+(images are 2048–4124 px wide): median **5.3 px**, mean 7.4 px, 94 % within 20 px, largest error 33 px. The same
+person clicking twice differs by a median of 8.1 px, so the model is about as consistent with my clicks as I am.
+
+The models were compared on the **validation set** (50 images, 99 points). These images also chose the Gaussian
+widths and the training epoch, so the numbers can be slightly optimistic:
 
 | | Median error | Within 20 px | Mean error |
 |---|---|---|---|
@@ -51,8 +58,7 @@ widths, so the numbers are slightly optimistic):
 The crop U-Net is as precise as a repeated human click on typical images, but on a few images it picks the
 wrong structure (up to about 750 px off) because it only sees one corner. The whole-X-ray model never makes
 such mistakes but sees less detail; the guided model combines both. Training, metrics, the best and worst images
-and an explanation of heatmaps, loss and network are in `notebooks/04_condyle_landmarks.ipynb`. The test set is
-not evaluated yet.
+and an explanation of heatmaps, loss and network are in `notebooks/04_condyle_landmarks.ipynb`.
 
 ## Quick start
 

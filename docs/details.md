@@ -7,7 +7,8 @@ molars, root-canal-treated teeth, retained roots, periapical lesions and tooth f
 
 The project trains a **Faster R-CNN** (ResNet-50 FPN, PyTorch/torchvision) on the public PanoraDent dataset,
 compares it with a **YOLO11** baseline, and evaluates both with the usual detection metrics (COCO mAP) and with
-metrics used for clinical lesion detection (FROC, image-level sensitivity/specificity).
+metrics used for clinical lesion detection (FROC, image-level sensitivity/specificity). A separate heatmap U-Net
+finds the top of both condyles (see [Condyle landmarks](#condyle-landmarks)).
 
 > **Not for clinical use.** This is a learning and portfolio project. The models have not been validated
 > for diagnosis.
@@ -20,7 +21,7 @@ Validation set (191 images). The headline metric is mAP@0.5 on the 7 *target* cl
 |---|---|---|---|---|---|
 | Faster R-CNN, first baseline | 800 / 1333 (torchvision default) | 4 | – | – | 0.286 |
 | Faster R-CNN (`configs/faster_rcnn.yaml`) | 1600 / 3264, multi-scale | 24 (best: 14) | **0.521** | 0.197 | 0.333 |
-| YOLO11m (`notebooks/03_yolo.ipynb`) | 1280 | ≤100 | _to do_ | _to do_ | _to do_ |
+| YOLO11m (`notebooks/03_yolo.ipynb`) | 1280 | 56 (best: 36) | **0.522** | 0.218 | 0.337 |
 
 Faster R-CNN details (validation set, from `uv run tfv-evaluate --split valid`):
 
@@ -33,10 +34,48 @@ Faster R-CNN details (validation set, from `uv run tfv-evaluate --split valid`):
   classes. Tooth Fracture has only 6 positive validation images; at the global score threshold of 0.60
   (chosen on validation for the best macro-F1) the model reports no fracture at all.
 
-Test set (189 images, evaluated **once** with the final model and the threshold chosen on validation): _to do_.
+**Test set** (189 images, evaluated **once** with the final models and the thresholds chosen on validation):
 
-<!-- After training, fill in the table from `outputs/<name>_valid_summary.json` / `_test_summary.json`
-     and add an example prediction image, the FROC plot and the per-class AP table. -->
+| Model | mAP@0.5 (7 target) | mAP@[.5:.95] (7 target) | mAP@0.5 (all 11) | Sensitivity at 1 FP / image |
+|---|---|---|---|---|
+| Faster R-CNN | 0.515 | 0.203 | 0.361 | 0.685 |
+| YOLO11m | 0.539 | 0.202 | 0.378 | 0.735 |
+
+Per class on the test set (AP = AP@[.5:.95]; sensitivity at 1 false positive per image, IoU ≥ 0.5):
+
+| Class | Faster R-CNN AP | YOLO11m AP | Faster R-CNN sensitivity | YOLO11m sensitivity |
+|---|---|---|---|---|
+| Dental Caries | 0.139 | 0.115 | 0.500 | 0.484 |
+| Endodontically Treated Tooth | 0.402 | 0.402 | 0.978 | 0.964 |
+| Impacted Third Molar | 0.393 | 0.400 | 0.940 | 0.946 |
+| Missing Tooth | 0.186 | 0.205 | 0.605 | 0.643 |
+| Periapical Lesion (13 boxes) | 0.024 | 0.039 | 0.462 | 0.692 |
+| Retained Root | 0.165 | 0.191 | 0.867 | 0.857 |
+| Tooth Fracture (9 boxes) | 0.112 | 0.061 | 0.444 | 0.556 |
+
+* The test results are close to validation, so the choices made on the validation set did not overfit it much.
+* YOLO's higher mean sensitivity comes mostly from the two rare classes (13 and 9 boxes), where one or two boxes
+  change the value a lot. On the five common classes the two models are practically equal.
+* Boxes are found but not placed very exactly: AP@0.5 is much higher than AP@[.5:.95] for both models.
+* At its threshold (0.10, best macro-F1 on validation) YOLO recognises none of the 12 test images with a
+  periapical lesion; Faster R-CNN (0.60) recognises half of them.
+
+### Condyle landmarks
+
+350 images with my own clicks on the top of both condyles: 250 training (50 of them picked by active learning),
+50 validation, 50 test. The final model works in two steps: a U-Net on the whole X-ray paints a rough heatmap, which
+is cut out with a crop of each upper corner as a 4th input channel for a second U-Net. Three such crop models
+(different seeds) and five whole-X-ray models are averaged.
+
+| Final ensemble, errors in original pixels | Points | Median | Mean | Within 10 px | Within 20 px | Largest |
+|---|---|---|---|---|---|---|
+| Validation | 99 | 6.2 | 8.8 | 77 % | 95 % | 117 |
+| **Test** (evaluated once) | 100 | **5.3** | 7.4 | 76 % | 94 % | 33 |
+| Same person clicking twice (30 images) | 60 | 8.1 | 8.3 | 67 % | 98 % | 22 |
+
+The validation images also chose the Gaussian widths and the training epoch. The comparison of the single models is
+in the [README](../README.md#condyle-landmarks) and in `notebooks/04_condyle_landmarks.ipynb`. All labels come from
+one person (me), so the errors measure agreement with my clicks, not with a clinical reference.
 
 ## Dataset
 
@@ -71,10 +110,13 @@ COCO annotations, a fixed train/valid/test split (915/191/189) and five cross-va
 
 ```
 configs/faster_rcnn.yaml       all training settings (resolution, epochs, LR, augmentation, ...)
+configs/condyles*.yaml         settings of the condyle models (crop, whole X-ray, guided)
+annotations/condyles/          my condyle clicks and the labelling queue
 notebooks/
   01_data_exploration.ipynb    dataset structure, class balance, image sizes, structured findings
   02_ML.ipynb                  Faster R-CNN: training, validation analysis, final test evaluation
   03_yolo.ipynb                YOLO11 baseline and comparison
+  04_condyle_landmarks.ipynb   condyle landmarks: training, comparison and error analysis
 src/toothfairyvision/
   panoradent_data.py           Dataset, DataLoader, class names, CV folds
   transforms.py                augmentation (flip, brightness/contrast, CLAHE)
@@ -84,6 +126,8 @@ src/toothfairyvision/
   plotting.py                  plots and evaluate_detector (confusion matrix, per-class P/R/F1)
   yolo.py                      helpers to evaluate Ultralytics YOLO with the same metrics
   train.py / evaluate.py       command-line entry points
+  condyle_*.py                 condyle models: data, network, training, guided model, sigma search, analysis
+  landmarks.py                 reading and writing the landmark labels
   app/                         local web app (server.py + static/ page, sample X-rays)
 tests/                         unit tests on a tiny synthetic dataset (run in GitHub Actions)
 ```
@@ -108,6 +152,12 @@ uv run tfv-train --max-images 8 --epochs 1 --name smoke                  # quick
 uv sync --group yolo                       # optional: Ultralytics for notebooks/03_yolo.ipynb
 uv run pytest                              # unit tests
 uv run ruff check src tests                # lint
+```
+
+The final condyle ensemble is evaluated with:
+
+```bash
+uv run tfv-evaluate-condyles --split test --checkpoint models/condyles_guided.pth models/condyles_guided_seed1.pth models/condyles_guided_seed2.pth
 ```
 
 The notebooks can either train themselves or load a checkpoint written by `tfv-train`.
