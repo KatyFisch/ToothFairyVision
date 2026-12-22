@@ -1,0 +1,61 @@
+# GUIDED condyle crop model (two steps, see src/toothfairyvision/condyle_guided.py): the crop
+# model of configs/condyles.yaml, plus the full-image model's heatmap as a 4th input channel.
+# Everything else is the same as configs/condyles.yaml. It starts from the trained crop model
+# (train.init_from). Order:
+#   uv run tfv-train-condyles --config configs/condyles.yaml               # crop model
+#   uv run tfv-train-condyles --config configs/condyles_full_shared.yaml   # full-image model
+#   uv run tfv-make-condyle-hints --config configs/condyles_full_shared.yaml
+#   uv run tfv-train-condyles --config configs/condyles_guided.yaml
+# Relative paths are resolved from the project root.
+
+name: condyles_guided        # output files: models/condyles_guided.pth, outputs/condyles_guided_*.csv
+seed: 42
+
+data:
+  image_dir: data/PanoraDent/images
+  label_file: annotations/condyles/labels.json
+  queue_file: annotations/condyles/queue.json      # holds the train / valid / test split of each image
+  repeat_file: annotations/condyles/labels_repeat.json   # your 2nd round, for the human-error comparison
+
+model:
+  # "unet": ResNet-50 encoder + decoder with skip connections, heatmap 640 x 640 (default).
+  # "simple_baseline": ResNet-50 + 3 transposed convs, heatmap 160 x 160 (the first model).
+  architecture: unet
+  input_size: 640            # crops are resized to 640 x 640
+  # The full model's heatmaps (made by tfv-make-condyle-hints), one PNG per X-ray.
+  hint_dir: outputs/condyle_hints/condyles_full_shared
+  pretrained: true           # ImageNet weights for the ResNet-50 encoder
+  # Width of the Gaussian target blob, in CROP pixels (the same for both architectures).
+  # 8 crop px; for a 4124-wide image (crop 1237 px wide -> 640) that is about 15 original
+  # pixels, similar to how far apart your own two clicks were.
+  # The notebook replaces sigma_px with the hyperparameter search's result (outputs/tuning/best_sigmas.json).
+  sigma_px: 8.0
+
+train:
+  epochs: 60
+  # Crops per step. The U-Net's full-size (640 x 640) decoder needs much more memory than the
+  # Simple Baseline: batch 16 ran out of GPU memory (>9.5 GB), so 8. (Simple Baseline: 16 fits.)
+  batch_size: 8
+  lr: 0.0005                 # peak learning rate for AdamW
+  weight_decay: 0.0001
+  warmup_epochs: 2           # linear warm-up, then cosine decay (training.build_optimizer_and_scheduler)
+  # Start from the trained crop model instead of only ImageNet weights (condyle_model.warm_start):
+  # it already finds condyles, so the guided model only has to learn to use the hint.
+  init_from: models/condyles.pth
+  amp: true                  # mixed precision on CUDA
+  # Validation measure that picks the epoch to keep: mean_capped_px (mean error with every error
+  # above 50 px counted as 50, see condyle_train.ERROR_CAP_PX), mean_px, median_px, p90_px
+  # (smaller is better) or within_10px / within_20px / within_40px (larger is better). The plain
+  # mean is decided by one failed image (OPG_0123), the median ignores failures; the capped mean
+  # counts both. The hyperparameter search (condyle_tune.py) minimises the same measure.
+  select_best_by: mean_capped_px
+  max_gpu_memory_fraction: 0.8
+
+augment:
+  shift_x: 0.03              # random crop shift: up to 3 % of the image width ...
+  shift_y: 0.05              # ... and 5 % of the height
+  scale: 0.10                # random zoom 90 % - 110 %
+  intensity_p: 0.8           # probability of a brightness / contrast / gamma change
+  brightness: 0.10
+  contrast: 0.20
+  gamma: 0.25

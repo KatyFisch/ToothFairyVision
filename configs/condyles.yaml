@@ -20,6 +20,7 @@ model:
   # Width of the Gaussian target blob, in CROP pixels (the same for both architectures).
   # 8 crop px; for a 4124-wide image (crop 1237 px wide -> 640) that is about 15 original
   # pixels, similar to how far apart your own two clicks were.
+  # The notebook replaces sigma_px with the hyperparameter search's result (outputs/tuning/best_sigmas.json).
   sigma_px: 8.0
 
 train:
@@ -31,10 +32,12 @@ train:
   weight_decay: 0.0001
   warmup_epochs: 2           # linear warm-up, then cosine decay (training.build_optimizer_and_scheduler)
   amp: true                  # mixed precision on CUDA
-  # Validation measure that picks the epoch to keep: mean_px, median_px, p90_px (smaller is better)
-  # or within_10px / within_20px / within_40px (larger is better). The mean reacts strongly to
-  # one failed image (OPG_0123 decided it for the first model); the median does not.
-  select_best_by: median_px
+  # Validation measure that picks the epoch to keep: mean_capped_px (mean error with every error
+  # above 50 px counted as 50, see condyle_train.ERROR_CAP_PX), mean_px, median_px, p90_px
+  # (smaller is better) or within_10px / within_20px / within_40px (larger is better). The plain
+  # mean is decided by one failed image (OPG_0123), the median ignores failures; the capped mean
+  # counts both. The hyperparameter search (condyle_tune.py) minimises the same measure.
+  select_best_by: mean_capped_px
   max_gpu_memory_fraction: 0.8
 
 augment:

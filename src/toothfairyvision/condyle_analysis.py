@@ -20,6 +20,9 @@ Overview
 * ``asymmetry_table`` / ``plot_asymmetry``    a derived measurement: condyle height difference
 * ``difficulty_factors``          which image properties go together with large errors
 * ``plot_model_comparison``       two models point by point
+* ``plot_full_target``            the full-image model's input and its two-blob target
+* ``plot_guided_inputs``          what the guided model sees: crop + the full model's heatmap
+* ``plot_predictions_on_image``   several models' predictions on one X-ray
 """
 
 from pathlib import Path
@@ -32,6 +35,7 @@ import torch
 from PIL import Image
 from scipy import stats
 
+from toothfairyvision import landmarks
 from toothfairyvision.condyle_data import IMAGENET_MEAN, IMAGENET_STD, CondyleDataset
 from toothfairyvision.condyle_train import predict_heatmaps
 
@@ -54,7 +58,7 @@ def add_metadata(df: pd.DataFrame, data_dir: Union[str, Path]) -> pd.DataFrame:
 
 def plot_training_history(history: list[dict], best_epoch: int | None = None):
     """
-    Four panels: training loss (log scale), validation mean and median error,
+    Four panels: training loss (log scale), validation mean, capped mean and median error,
     share of validation points within 20 px, and the learning rate schedule.
     """
     df = pd.DataFrame(history)
@@ -68,6 +72,8 @@ def plot_training_history(history: list[dict], best_epoch: int | None = None):
     axes[0].legend()
 
     axes[1].plot(df["epoch"], df["mean_px"], marker=".", label="mean")
+    if "mean_capped_px" in df:  # histories from before the capped mean do not have it
+        axes[1].plot(df["epoch"], df["mean_capped_px"], marker=".", label="capped mean (picks the epoch)")
     axes[1].plot(df["epoch"], df["median_px"], marker=".", label="median")
     axes[1].set_yscale("log")
     axes[1].set_title("Validation radial error (px, log scale)")
@@ -283,7 +289,8 @@ def image_errors(df: pd.DataFrame) -> pd.DataFrame:
 
 def _crop_picture(tensor: torch.Tensor) -> np.ndarray:
     """Undo the ImageNet normalisation of a crop tensor -> greyscale array in [0, 1] for plotting."""
-    return (tensor * IMAGENET_STD + IMAGENET_MEAN)[0].clamp(0, 1).numpy()
+    # [:3]: a guided crop has a 4th channel (the full model's heatmap); the picture is channels 0-2.
+    return (tensor[:3] * IMAGENET_STD + IMAGENET_MEAN)[0].clamp(0, 1).numpy()
 
 
 @torch.inference_mode()
@@ -302,8 +309,7 @@ def plot_image_gallery(
                              gridspec_kw={"width_ratios": [2.2, 1, 1]}, squeeze=False)
     for row_axes, name in zip(axes, images):
         rows = df[df["image"] == name]
-        with Image.open(Path(image_dir) / name) as im:
-            thumb = im.convert("L")
+        thumb = landmarks.open_xray(Path(image_dir) / name)  # greyscale, right way up
         ax = row_axes[0]
         ax.imshow(thumb, cmap="gray")
         for r in rows.itertuples():
@@ -649,5 +655,102 @@ def plot_prediction_vs_target(model, dataset: CondyleDataset, index: int, device
                       f"error {np.hypot(pu.item() - u, pv.item() - v):.1f} crop px")
     axes[3].grid(alpha=0.3)
     axes[3].legend()
+    plt.tight_layout()
+    plt.show()
+
+
+# ---------------------------------------------------------------------------
+# Full-image and guided models (condyle_full.py, condyle_guided.py)
+# ---------------------------------------------------------------------------
+
+
+def plot_full_target(dataset, index: int, sigma_px: float):
+    """
+    One training X-ray of the full-image model as the network gets it (resized to 1280 x 640),
+    and its target: ONE heatmap with a Gaussian blob on each condyle (``heatmaps: shared``).
+    """
+    from toothfairyvision.condyle_model import make_target_heatmaps
+
+    tensor, points, _ = dataset[index]
+    _, h, w = tensor.shape
+    labelled = points[~torch.isnan(points).any(dim=1)]
+    target = make_target_heatmaps(labelled, (h, w), sigma_px, 1).max(dim=0).values
+    fig, axes = plt.subplots(1, 2, figsize=(18, 4.8))
+    axes[0].imshow(_crop_picture(tensor), cmap="gray")
+    axes[0].set_title(f"Input: {dataset.images[index]}, stretched to {w} x {h}")
+    axes[1].imshow(target.numpy(), cmap="inferno", vmin=0, vmax=1)
+    axes[1].axvline(w / 2, color="white", ls="--", lw=1)
+    axes[1].set_title("Target: one heatmap, two blobs (dashed: left half = right condyle, right half = left)")
+    for ax in axes:
+        ax.scatter(labelled[:, 0], labelled[:, 1], s=120, facecolors="none", edgecolors=LABEL_COLOR, linewidths=1.5)
+        ax.axis("off")
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_guided_inputs(dataset: CondyleDataset, indices: list[int]):
+    """
+    What the guided model sees for a few crops: the X-ray crop, the full model's heatmap cut
+    out the same way (4th channel), and both on top of each other with your label.
+    """
+    fig, axes = plt.subplots(len(indices), 3, figsize=(12, 4 * len(indices)), squeeze=False)
+    for row_axes, index in zip(axes, indices):
+        tensor, target, _ = dataset[index]
+        picture, hint = _crop_picture(tensor), tensor[3].numpy()
+        row = dataset.samples.iloc[index]
+        row_axes[0].imshow(picture, cmap="gray")
+        row_axes[0].set_title(f"{row['image']}, {SIDE_NAMES[row['landmark']]}: crop (channels 1-3)", fontsize=10)
+        row_axes[1].imshow(hint, cmap="inferno", vmin=0, vmax=1)
+        row_axes[1].set_title(f"full model's heatmap (channel 4), peak {hint.max():.2f}", fontsize=10)
+        row_axes[2].imshow(picture, cmap="gray")
+        row_axes[2].imshow(hint, cmap="inferno", alpha=0.5, vmin=0, vmax=1)
+        row_axes[2].scatter([target[0]], [target[1]], s=90, facecolors="none", edgecolors=LABEL_COLOR, linewidths=2)
+        row_axes[2].set_title("both + your label (green)", fontsize=10)
+        for ax in row_axes:
+            ax.axis("off")
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_predictions_on_image(name: str, predictions: dict[str, pd.DataFrame], image_dir: Union[str, Path],
+                              zoom_px: int = 150):
+    """
+    Several models' predictions on one X-ray: the whole image, and both condyles zoomed in
+    (the zoom grows until every prediction fits). Circle = your label, + = a model.
+    """
+    image = landmarks.open_xray(Path(image_dir) / name)
+    colors = dict(zip(predictions, ["tab:orange", "tab:blue", "magenta", "tab:cyan"]))
+    fig, axes = plt.subplots(1, 3, figsize=(20, 5.2), gridspec_kw={"width_ratios": [2.2, 1, 1]})
+    for ax in axes:
+        ax.imshow(image, cmap="gray")
+        ax.axis("off")
+    for ax, side in zip(axes[1:], ("condyle_right", "condyle_left")):
+        ax.set_title(SIDE_NAMES[side], fontsize=10)
+    errors = []
+    for model_name, df in predictions.items():
+        rows = df[df["image"] == name]
+        for r in rows.itertuples():
+            for ax in (axes[0], axes[1 if r.landmark == "condyle_right" else 2]):
+                ax.scatter([r.x_pred], [r.y_pred], s=140, marker="+", c=colors[model_name], linewidths=2.5,
+                           label=model_name)
+        errors.append(f"{model_name}: " + ", ".join(
+            f"{'R' if r.landmark == 'condyle_right' else 'L'} {r.error_px:.0f}" for r in rows.itertuples()))
+    labels = next(iter(predictions.values()))
+    labels = labels[labels["image"] == name]
+    for r in labels.itertuples():
+        side_ax = axes[1 if r.landmark == "condyle_right" else 2]
+        for ax in (axes[0], side_ax):
+            ax.scatter([r.x_true], [r.y_true], s=160, facecolors="none", edgecolors=LABEL_COLOR, linewidths=2)
+        preds = [df[(df["image"] == name) & (df["landmark"] == r.landmark)] for df in predictions.values()]
+        xs = [r.x_true] + [p["x_pred"].iloc[0] for p in preds if len(p)]
+        ys = [r.y_true] + [p["y_pred"].iloc[0] for p in preds if len(p)]
+        half = max(zoom_px, (max(xs) - min(xs)) / 2 + 60, (max(ys) - min(ys)) / 2 + 60)
+        cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+        side_ax.set_xlim(cx - half, cx + half)
+        side_ax.set_ylim(cy + half, cy - half)
+    handles, names = axes[0].get_legend_handles_labels()
+    unique = dict(zip(names, handles))
+    axes[0].legend(unique.values(), unique.keys(), loc="lower left", fontsize=9)
+    axes[0].set_title(f"{name}   errors (px)   " + "   |   ".join(errors), fontsize=10)
     plt.tight_layout()
     plt.show()

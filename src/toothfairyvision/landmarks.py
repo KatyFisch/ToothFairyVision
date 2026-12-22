@@ -231,6 +231,60 @@ def clean_label(raw: dict, width: int, height: int) -> dict:
     return label
 
 
+# ---------------------------------------------------------------------------
+# Images stored the wrong way round
+# ---------------------------------------------------------------------------
+
+# PanoraDent images that are stored rotated by 180 degrees (upside down AND left/right
+# swapped). Found during active-learning round 1: in OPG_0489 the teeth point the wrong
+# way and the side marker in the top-left corner is an upside-down "L" (it normally
+# sits in the bottom-right corner).
+#
+# The labelling tool shows the file as it is, so the labels in labels.json are in the
+# coordinates of the stored (rotated) file. Training code fixes both when loading:
+# ``open_xray`` turns the image, ``fix_rotated_labels`` turns the points the same way.
+ROTATED_180 = {"OPG_0489.jpg"}
+
+
+def open_xray(path: Union[str, Path]):
+    """
+    Open an X-ray as a greyscale PIL image, turned the right way up if it is in
+    ``ROTATED_180``. Use this (not ``Image.open``) everywhere the model sees images.
+    """
+    from PIL import Image  # imported here so this module stays usable without Pillow
+
+    path = Path(path)
+    with Image.open(path) as image:
+        grey = image.convert("L")  # X-rays are grey; one channel saves memory
+    if path.name in ROTATED_180:
+        grey = grey.transpose(Image.ROTATE_180)
+    return grey
+
+
+def fix_rotated_labels(df: pd.DataFrame, image_dir: Union[str, Path]) -> pd.DataFrame:
+    """
+    Turn the labelled points of ``ROTATED_180`` images by 180 degrees, to match ``open_xray``.
+
+    A point (x, y) moves to (width - x, height - y). Because a 180-degree turn also
+    swaps left and right, the point you clicked as "right condyle (image left)" ends
+    up on the image's right side, where the patient's LEFT condyle belongs: so the
+    two landmark names are swapped as well.
+    """
+    from PIL import Image
+
+    df = df.copy()
+    for name in ROTATED_180 & set(df["image"]):
+        with Image.open(Path(image_dir) / name) as image:  # reads only the header
+            width, height = image.size
+        rows = df["image"] == name
+        df.loc[rows, "x"] = width - df.loc[rows, "x"]
+        df.loc[rows, "y"] = height - df.loc[rows, "y"]
+        df.loc[rows, "landmark"] = df.loc[rows, "landmark"].map(
+            {"condyle_right": "condyle_left", "condyle_left": "condyle_right"}
+        )
+    return df
+
+
 def labels_to_dataframe(labels: dict) -> pd.DataFrame:
     """
     One row per image and landmark, handy for analysis in a notebook::

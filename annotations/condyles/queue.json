@@ -1205,6 +1205,264 @@
     {
       "image": "OPG_0983.jpg",
       "split": "test"
+    },
+    {
+      "image": "OPG_0115.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0159.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0587.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0489.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1062.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0055.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0886.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0915.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0068.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0943.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0889.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0884.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1097.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0237.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0415.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0682.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1213.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0456.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0808.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0837.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0090.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0777.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0112.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0491.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0223.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0494.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0282.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0117.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0084.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0518.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1022.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1052.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0326.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0339.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1265.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0614.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0894.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0346.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1031.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1076.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0512.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0632.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0770.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0324.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1220.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1064.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_1125.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0902.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0530.jpg",
+      "split": "train",
+      "round": "active_1"
+    },
+    {
+      "image": "OPG_0042.jpg",
+      "split": "train",
+      "round": "active_1"
+    }
+  ],
+  "rounds": [
+    {
+      "round": "active_1",
+      "date": "2026-12-13",
+      "added": 50,
+      "rule": "height difference > 10.0% of image height, then lowest min confidence; current models/condyles.pth"
     }
   ]
 }

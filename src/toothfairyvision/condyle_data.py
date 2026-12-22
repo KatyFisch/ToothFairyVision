@@ -19,7 +19,7 @@ upper corners and give the network one corner at a time::
 The left-condyle crop is then **mirrored** (flipped horizontally). After that,
 both crops look alike: a jaw joint with the face towards the right. One network
 can learn "find the condyle top" from BOTH sides, which doubles the training data
-(200 images -> 400 crops), and it only ever has to predict ONE point per crop.
+(250 images -> 500 crops), and it only ever has to predict ONE point per crop.
 
 Each crop is resized to a fixed square (``input_size``, e.g. 640 x 640 pixels),
 because a CNN trains on batches of equal-sized images.
@@ -35,12 +35,19 @@ crop / resize / flip steps exactly invertible.
 
 Speed: the image cache
 ----------------------
-Decoding a 4124 x 2020 JPEG takes ~50 ms. Training reads every crop ~80 times
+Decoding a 4124 x 2020 JPEG takes ~50 ms. Training reads every crop ~60 times
 (once per epoch), so ``CondyleDataset`` decodes each image only ONCE, cuts out a
 slightly bigger area around each corner (big enough for any random shift used
 in augmentation) at a moderate resolution, and keeps that small image in memory
 (~300 MB for 600 crops). Each training step then crops from that cache, which
 takes about 2 ms.
+
+So every crop is resized TWICE: original -> cache (``cache_area``) -> network input
+(``cut_from_cache``). Prediction must do exactly the same (``standard_view``), not one
+direct resize: the two ways give slightly different (differently blurred) pictures,
+and with one direct resize the app's validation error was 0.4 px (median) worse than
+the notebook's. ``standard_view`` is used by evaluation, the app, active learning and
+the full-image model alike, so all of them see exactly what training saw.
 """
 
 import json
@@ -68,9 +75,16 @@ CROP_BOXES = {
 }
 FLIPPED = {"condyle_right": False, "condyle_left": True}
 
+# condyle_data.py lives in src/toothfairyvision/, so the project root is 2 levels up.
+DEFAULT_IMAGE_DIR = Path(__file__).resolve().parents[2] / "data" / "PanoraDent" / "images"
+
 # ImageNet mean / std: the pretrained backbone expects images normalised like this.
 IMAGENET_MEAN = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
 IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
+
+# The cache stores an area at 1.15 x the network's resolution, so zooming in by up to
+# 10 % during augmentation (scale 0.1) still only shrinks, never enlarges the picture.
+CACHE_ZOOM = 1.15
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +170,33 @@ def crop_resize(image: Image.Image, box, size: tuple[int, int]) -> Image.Image:
     return patch.resize(size, Image.BILINEAR, box=(x0 - ix0, y0 - iy0, x1 - ix0, y1 - iy0))
 
 
+def cache_area(image: Image.Image, outer, box, output_width: int) -> Image.Image:
+    """
+    Step 1 of 2: the area ``outer`` of ``image``, at ``CACHE_ZOOM`` x the resolution the
+    network will get for ``box`` (``box`` shown ``output_width`` pixels wide).
+    ``outer`` = ``box`` plus room for every random shift / zoom (training), or just ``box``.
+    """
+    factor = output_width * CACHE_ZOOM / (box[2] - box[0])  # cache pixels per original pixel
+    size = (round((outer[2] - outer[0]) * factor), round((outer[3] - outer[1]) * factor))
+    return crop_resize(image, outer, size)
+
+
+def cut_from_cache(cached: Image.Image, outer, box, size: tuple[int, int]) -> Image.Image:
+    """Step 2 of 2: ``box`` (original pixels) out of the cached area ``outer``, at ``size`` = (W, H)."""
+    ox0, oy0, ox1, oy1 = outer
+    sx, sy = cached.width / (ox1 - ox0), cached.height / (oy1 - oy0)  # cache pixels per original pixel
+    cache_box = ((box[0] - ox0) * sx, (box[1] - oy0) * sy, (box[2] - ox0) * sx, (box[3] - oy0) * sy)
+    return crop_resize(cached, cache_box, size)
+
+
+def standard_view(image: Image.Image, box, size: tuple[int, int]) -> Image.Image:
+    """
+    ``box`` of ``image`` at ``size`` = (W, H), resized in the same two steps as in training
+    (cache, then cut), but without random shift or zoom. Used for every prediction.
+    """
+    return cut_from_cache(cache_area(image, box, box, size[0]), box, box, size)
+
+
 def to_tensor(crop_image: Image.Image) -> torch.Tensor:
     """Greyscale PIL crop -> normalised float tensor (3, H, W) for the ImageNet backbone."""
     array = np.asarray(crop_image, dtype=np.float32) / 255.0
@@ -169,10 +210,32 @@ def make_crop(image: Image.Image, landmark: str, size: int) -> tuple[torch.Tenso
     prediction time. Returns the network input and the ``Crop`` to map back.
     """
     crop = Crop(base_box(landmark, image.width, image.height), size, FLIPPED[landmark])
-    picture = crop_resize(image, crop.box, (size, size))
+    picture = standard_view(image, crop.box, (size, size))  # exactly as CondyleDataset(train=False)
     if crop.flip:
         picture = picture.transpose(Image.FLIP_LEFT_RIGHT)
     return to_tensor(picture), crop
+
+
+def load_hint(hint_dir: Union[str, Path], image_name: str, size: tuple[int, int]) -> Image.Image:
+    """
+    The full model's heatmap for one X-ray (greyscale PNG, 255 = 1.0), stretched to the
+    X-ray's ``size`` = (width, height), so it can be cut with the X-ray's crop boxes.
+    """
+    path = Path(hint_dir) / (Path(image_name).stem + ".png")
+    if not path.exists():
+        raise FileNotFoundError(f"No heatmap hint for {image_name} in {hint_dir} (see condyle_guided.py)")
+    with Image.open(path) as hint:
+        return hint.convert("L").resize(size, Image.BILINEAR)
+
+
+def make_guided_crop(image: Image.Image, hint: Image.Image, landmark: str, size: int) -> tuple[torch.Tensor, Crop]:
+    """``make_crop`` for the guided model: ``hint`` must already have the size of ``image``."""
+    tensor, crop = make_crop(image, landmark, size)
+    picture = standard_view(hint, crop.box, (size, size))
+    if crop.flip:
+        picture = picture.transpose(Image.FLIP_LEFT_RIGHT)
+    hint_tensor = torch.from_numpy(np.asarray(picture, dtype=np.float32) / 255.0).unsqueeze(0)
+    return torch.cat([tensor, hint_tensor], dim=0), crop
 
 
 # ---------------------------------------------------------------------------
@@ -180,16 +243,23 @@ def make_crop(image: Image.Image, landmark: str, size: int) -> tuple[torch.Tenso
 # ---------------------------------------------------------------------------
 
 
-def load_samples(label_file: Union[str, Path], queue_file: Union[str, Path], split: str) -> pd.DataFrame:
+def load_samples(
+    label_file: Union[str, Path], queue_file: Union[str, Path], split: str, image_dir: Union[str, Path, None] = None
+) -> pd.DataFrame:
     """
     All usable (image, landmark, x, y) rows of one split.
 
     The split of each image comes from the labelling queue (which copied it from
     PanoraDent's official split). Points marked "not visible" and unusable images
     are left out: there is nothing to learn from them for the position.
+
+    Points of images stored upside down (``landmarks.ROTATED_180``) are turned to
+    match ``landmarks.open_xray``; ``image_dir`` is needed for their size (default:
+    ``data/PanoraDent/images`` in the project).
     """
     queue = pd.DataFrame(json.loads(Path(queue_file).read_text(encoding="utf-8"))["queue"])
     df = landmarks.labels_to_dataframe(landmarks.load_labels(label_file))
+    df = landmarks.fix_rotated_labels(df, image_dir or DEFAULT_IMAGE_DIR)
     df = df.merge(queue, on="image")
     df = df[(df["split"] == split) & df["visible"] & ~df["unusable"]]
     return df.reset_index(drop=True)
@@ -212,17 +282,26 @@ class CondyleDataset(Dataset):
     brightness / contrast / gamma changed). With ``train=False`` the crop is
     always the standard one (``standard_crop``), so validation numbers are
     comparable between epochs and predictions can be mapped back to the image.
+
+    ``hint_dir`` (the guided crop model, see ``condyle_guided.py``): a folder with one
+    heatmap picture per X-ray (``<image stem>.png``, made by the full-image model). The
+    heatmap is stretched to the X-ray's size and then cut out with exactly the same
+    box, shift, zoom and mirror as the X-ray, and added as a 4th channel (0 to 1):
+    ``image_tensor`` is then (4, size, size). Brightness / contrast changes are applied
+    to the X-ray channels only.
     """
 
-    def __init__(self, samples: pd.DataFrame, image_dir: Union[str, Path], size: int, train: bool, augment: dict):
+    def __init__(
+        self, samples: pd.DataFrame, image_dir: Union[str, Path], size: int, train: bool, augment: dict,
+        hint_dir: Union[str, Path, None] = None,
+    ):
         self.samples = samples
         self.size = size
         self.train = train
         self.augment = augment
+        self.hint_dir = Path(hint_dir) if hint_dir else None
 
         # Build the cache (see the module docstring): one small greyscale image per crop.
-        # The cached area is stored a bit larger than the final crop size (factor 1.15) so
-        # zooming in during augmentation does not have to upscale.
         self.cache = []
         a = augment if train else {"shift_x": 0.0, "shift_y": 0.0, "scale": 0.0}
         image_dir = Path(image_dir)
@@ -230,19 +309,23 @@ class CondyleDataset(Dataset):
         for row in samples.itertuples():
             if row.image != current_name:  # the two crops of an image are next to each other
                 current_name = row.image
-                with Image.open(image_dir / row.image) as im:
-                    current_image = im.convert("L")  # X-rays are grey; one channel saves memory
+                current_image = landmarks.open_xray(image_dir / row.image)  # greyscale, right way up
+                if self.hint_dir:
+                    current_hint = load_hint(self.hint_dir, row.image, current_image.size)
             w, h = current_image.size
             box = base_box(row.landmark, w, h)
-            outer = outer_box(box, w, h, a["shift_x"], a["shift_y"], a["scale"])
-            factor = size * 1.15 / (box[2] - box[0])  # cache pixels per original pixel
-            cache_size = (round((outer[2] - outer[0]) * factor), round((outer[3] - outer[1]) * factor))
-            self.cache.append(
-                {"image": crop_resize(current_image, outer, cache_size), "outer": outer, "width": w, "height": h}
-            )
+            outer = outer_box(box, w, h, a["shift_x"], a["shift_y"], a["scale"])  # = box without augmentation
+            entry = {"image": cache_area(current_image, outer, box, size), "outer": outer, "width": w, "height": h}
+            if self.hint_dir:  # the same area of the heatmap, at the same cache size
+                entry["hint"] = cache_area(current_hint, outer, box, size)
+            self.cache.append(entry)
 
     def __len__(self):
         return len(self.samples)
+
+    def sample_sizes(self) -> list[dict]:
+        """Width and height of the image of every row in ``self.samples`` (for the baseline)."""
+        return [{"w": c["width"], "h": c["height"]} for c in self.cache]
 
     def standard_crop(self, index) -> Crop:
         """The not-augmented crop of item ``index`` (what evaluation uses)."""
@@ -261,16 +344,19 @@ class CondyleDataset(Dataset):
             crop.box = jitter_box(crop.box, w, h, a["shift_x"], a["shift_y"], a["scale"])
         box = crop.box
 
-        # Cut the crop out of the cached area: convert the box from original to cache pixels.
-        ox0, oy0, ox1, oy1 = cached["outer"]
-        cw, ch = cached["image"].size
-        sx, sy = cw / (ox1 - ox0), ch / (oy1 - oy0)
-        cache_box = ((box[0] - ox0) * sx, (box[1] - oy0) * sy, (box[2] - ox0) * sx, (box[3] - oy0) * sy)
-        picture = crop_resize(cached["image"], cache_box, (self.size, self.size))
+        # Cut the crop out of the cached area (the box is converted to cache pixels).
+        picture = cut_from_cache(cached["image"], cached["outer"], box, (self.size, self.size))
         if crop.flip:
             picture = picture.transpose(Image.FLIP_LEFT_RIGHT)
 
         tensor = self._intensity_augment(picture) if self.train else to_tensor(picture)
+
+        if self.hint_dir:  # the heatmap: exactly the same cut and mirror as the X-ray
+            hint = cut_from_cache(cached["hint"], cached["outer"], box, (self.size, self.size))
+            if crop.flip:
+                hint = hint.transpose(Image.FLIP_LEFT_RIGHT)
+            hint = torch.from_numpy(np.asarray(hint, dtype=np.float32) / 255.0).unsqueeze(0)  # (1, S, S), 0..1
+            tensor = torch.cat([tensor, hint], dim=0)  # (4, S, S)
 
         u, v = crop.to_crop(row["x"], row["y"])
         return tensor, torch.tensor([u, v], dtype=torch.float32), index

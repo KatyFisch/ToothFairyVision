@@ -63,7 +63,8 @@ data/*
 # Machine Learning: models and checkpoints
 # ============================================================
 
-# Model weights and checkpoints (models/ holds the trained detectors)
+# Model weights and checkpoints (models/ holds the trained models and condyles_app.json, the app's model list)
+models/
 *.pt
 *.pth
 *.ckpt

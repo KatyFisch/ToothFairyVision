@@ -42,8 +42,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
-from toothfairyvision.condyle_data import FLIPPED, make_crop
-from toothfairyvision.condyle_model import decode_heatmaps, load_condyle_checkpoint
+from toothfairyvision.condyle_data import FLIPPED, make_crop, make_guided_crop
+from toothfairyvision.condyle_full import decode_full, input_to_box, prepare_full_image
+from toothfairyvision.condyle_guided import APP_MANIFEST, hint_model_paths, make_hint
+from toothfairyvision.condyle_model import decode_heatmaps, load_condyle_models
 from toothfairyvision.condyle_train import predict_heatmaps
 from toothfairyvision.landmarks import LANDMARKS
 from toothfairyvision.models import load_checkpoint
@@ -61,8 +63,12 @@ SAMPLES_DIR = STATIC_DIR / "samples"
 FASTER_RCNN_CHECKPOINT = PROJECT_ROOT / "models" / "faster_rcnn.pth"
 YOLO_WEIGHTS = PROJECT_ROOT / "runs" / "yolo11m_1280" / "weights" / "best.pt"
 YOLO_IMGSZ = 1280  # the image size YOLO was trained with (runs/yolo11m_1280/args.yaml)
-# The condyle landmark model (notebooks/04_condyle_landmarks.ipynb or `uv run tfv-train-condyles`).
-CONDYLE_CHECKPOINT = PROJECT_ROOT / "models" / "condyles.pth"
+# The condyle landmark model(s). The notebook (04_condyle_landmarks.ipynb) writes
+# models/condyles_app.json (APP_MANIFEST) with the guided models to use; several = an ensemble
+# whose heatmaps are averaged. Each guided checkpoint names the full-image model(s) that make
+# its hint. Without that file the app uses CONDYLE_CHECKPOINT alone. Any other condyle
+# checkpoint (crop model: models/condyles.pth, full-image model) works here too.
+CONDYLE_CHECKPOINT = PROJECT_ROOT / "models" / "condyles_guided.pth"
 # Condyle points below this confidence (heatmap peak) are drawn as "unsure". On the validation
 # set the clear failures had confidences around 0.02, normal points around 0.9.
 CONDYLE_UNSURE_BELOW = 0.3
@@ -176,19 +182,58 @@ class CondyleLocator:
     3. take the peak of each heatmap (sub-pixel), map it back to image pixels; the peak
        height is the confidence.
 
+    A full-image model (``model.input: full``, see ``condyle_full.py``) instead gets the
+    whole X-ray and paints both heatmaps at once; the checkpoint says which kind it is.
+
+    A guided model (``model.hint_dir``, see ``condyle_guided.py``) works in two steps:
+    first the full-image model paints its heatmap of the whole X-ray (the "hint"), then
+    each crop gets the same cut of the hint as a 4th channel, exactly as in training.
+
+    Several checkpoints (same kind, e.g. guided models trained with different seeds) are
+    used as an ensemble: their heatmaps are averaged (``HeatmapEnsemble``). The hint
+    models can be an ensemble too (recorded in the guided checkpoint).
+
     Works on any image, but it was only trained on PanoraDent OPGs: on other images
     expect low confidences (shown as "unsure" in the page).
     """
 
-    def __init__(self, checkpoint_path: Path, device: torch.device):
+    def __init__(self, checkpoint_paths: list[Path] | Path, device: torch.device):
         self.device = device
-        self.model, checkpoint = load_condyle_checkpoint(checkpoint_path, device)
-        self.input_size = checkpoint["config"]["model"]["input_size"]
-        self.architecture = checkpoint["config"]["model"].get("architecture", "simple_baseline")
+        if isinstance(checkpoint_paths, (str, Path)):
+            checkpoint_paths = [Path(checkpoint_paths)]  # one model
+        self.model, checkpoints = load_condyle_models(checkpoint_paths, device)
+        model_config = checkpoints[0]["config"]["model"]
+        if any(c["config"]["model"] != model_config for c in checkpoints[1:]):
+            raise ValueError("All condyle models of an ensemble need the same model settings.")
+        self.input_size = model_config["input_size"]
+        self.full_image = model_config.get("input", "crops") == "full"
+        self.files = list(checkpoint_paths)  # every file this locator depends on (for reloading)
+        # Guided model: load the full-image model(s) that make the hints as well.
+        self.hint_model, self.hint_input_size = None, None
+        if model_config.get("hint_dir"):
+            hint_paths = hint_model_paths(checkpoints[0])
+            if any(hint_model_paths(c) != hint_paths for c in checkpoints[1:]):
+                raise ValueError("All guided models of an ensemble need hints from the same models.")
+            missing = [str(path) for path in hint_paths if not path.exists()]
+            if missing:
+                raise FileNotFoundError(f"The guided condyle model needs its full-image model(s): {missing}")
+            self.hint_model, hint_checkpoints = load_condyle_models(hint_paths, device)
+            self.hint_input_size = hint_checkpoints[0]["config"]["model"]["input_size"]
+            self.files += hint_paths
 
     def predict(self, image: Image.Image) -> list[dict]:
-        grey = image.convert("L")  # the model was trained on greyscale crops
-        crops = [make_crop(grey, landmark, self.input_size) for landmark in LANDMARKS]
+        grey = image.convert("L")  # the model was trained on greyscale images
+        if self.full_image:
+            return self._predict_full(grey)
+        if self.hint_model is not None:
+            # Step 1: the full-image model's heatmap (1280 x 640), stretched back to the
+            # X-ray's size so it can be cut with the X-ray's crop boxes (as load_hint does).
+            hint = make_hint(self.hint_model, grey, self.hint_input_size, self.device)
+            hint = hint.resize(grey.size, Image.BILINEAR)
+            # Step 2: X-ray crop + same cut of the hint = 4 channels.
+            crops = [make_guided_crop(grey, hint, landmark, self.input_size) for landmark in LANDMARKS]
+        else:
+            crops = [make_crop(grey, landmark, self.input_size) for landmark in LANDMARKS]
         batch = torch.stack([tensor for tensor, _ in crops])
         # No flip test: on the validation set it made the U-Net slightly worse (median 6.7
         # instead of 6.0 px). The network never saw mirrored crops in training, see the notebook.
@@ -204,6 +249,25 @@ class CondyleLocator:
                 "x": x,
                 "y": y,
                 "confidence": confidence,
+            })
+        return results
+
+    def _predict_full(self, grey: Image.Image) -> list[dict]:
+        """Whole X-ray in; two heatmaps (one per condyle) or one shared heatmap with two blobs out."""
+        size = tuple(self.input_size)  # (width, height)
+        batch = prepare_full_image(grey, size).unsqueeze(0)  # (1, 3, H, W)
+        heatmaps = predict_heatmaps(self.model, batch, self.device)  # (1, 2, H, W) or shared: (1, H, W)
+        points, confidences = decode_full(heatmaps, self.model.stride)  # both: [right, left]
+        box = (0, 0, grey.width, grey.height)
+        results = []
+        for k, landmark in enumerate(LANDMARKS):
+            x, y = input_to_box(box, size, *points[0, k].tolist())  # input pixels -> image pixels
+            results.append({
+                "landmark": landmark,
+                "side": "R" if not FLIPPED[landmark] else "L",
+                "x": x,
+                "y": y,
+                "confidence": confidences[0, k].item(),
             })
         return results
 
@@ -223,20 +287,32 @@ class DetectorRegistry:
         self._condyles_modified = None  # modification time of the checkpoint we loaded
         self._lock = threading.Lock()
 
+    @staticmethod
+    def condyle_checkpoints() -> list[Path]:
+        """The condyle model(s) to use: the list in models/condyles_app.json, else CONDYLE_CHECKPOINT."""
+        if APP_MANIFEST.exists():
+            return [PROJECT_ROOT / path for path in json.loads(APP_MANIFEST.read_text())["condyle_models"]]
+        return [CONDYLE_CHECKPOINT]
+
     def condyles_available(self) -> bool:
-        return CONDYLE_CHECKPOINT.exists()
+        return all(path.exists() for path in self.condyle_checkpoints())
+
+    def _condyle_file_times(self) -> tuple:
+        """Modification times of the manifest and of every checkpoint the loaded locator uses."""
+        files = [APP_MANIFEST] + (self._condyles.files if self._condyles is not None else [])
+        return tuple(path.stat().st_mtime if path.exists() else None for path in files)
 
     def condyle_locator(self) -> "CondyleLocator":
-        # Reload whenever models/condyles.pth has changed since we loaded it (its
-        # modification time is different). Training writes a new best epoch into that
-        # file while the app may already be running; without this check the app would
-        # keep using whatever (possibly untrained) model was there when it started.
-        modified = CONDYLE_CHECKPOINT.stat().st_mtime
-        if self._condyles is None or self._condyles_modified != modified:
+        # Reload whenever a file has changed since we loaded it (its modification time is
+        # different). Training writes a new best epoch into a checkpoint while the app may
+        # already be running; without this check the app would keep using whatever
+        # (possibly untrained) model was there when it started. The guided model's hint
+        # models and the manifest count too.
+        if self._condyles is None or self._condyles_modified != self._condyle_file_times():
             if self._condyles is not None:
-                print(f"{CONDYLE_CHECKPOINT.name} has changed: reloading the condyle model.")
-            self._condyles = CondyleLocator(CONDYLE_CHECKPOINT, self.device)
-            self._condyles_modified = modified
+                print("A condyle model has changed: reloading the condyle model(s).")
+            self._condyles = CondyleLocator(self.condyle_checkpoints(), self.device)
+            self._condyles_modified = self._condyle_file_times()  # now including all its files
         return self._condyles
 
     def available(self) -> list[dict]:
@@ -398,7 +474,7 @@ def main():
         print("Loading the condyle model ...")
         registry.condyle_locator().predict(Image.new("RGB", (2048, 1024)))  # same warm-up
     else:
-        print(f"No condyle model at {CONDYLE_CHECKPOINT}: condyles are not shown.")
+        print(f"No condyle model at {registry.condyle_checkpoints()}: condyles are not shown.")
     print(f"Open http://127.0.0.1:{args.port} in your browser (Ctrl+C to stop).")
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 

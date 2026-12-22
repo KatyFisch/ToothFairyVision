@@ -43,7 +43,7 @@ Two architectures
   Straight down and straight back up, no skip connections. Kept so both can be
   compared and the first checkpoint can still be loaded.
 
-Both start from ImageNet weights for ResNet-50: with only 400 training crops,
+Both start from ImageNet weights for ResNet-50: with only 500 training crops,
 learning to see edges and shapes from scratch would be hopeless.
 """
 
@@ -97,13 +97,36 @@ class DecoderBlock(nn.Module):
 
 
 class CondyleUNet(nn.Module):
-    """U-Net with a pretrained ResNet-50 encoder; heatmap at full crop resolution."""
+    """
+    U-Net with a pretrained ResNet-50 encoder; heatmap at full input resolution.
 
-    stride = 1  # heatmap size = crop size / stride
+    ``num_heatmaps``:
 
-    def __init__(self, pretrained: bool = True):
+    * 1 for a crop (one condyle per crop), or for a whole X-ray with one shared heatmap
+      that has a blob on each condyle (``heatmaps: shared``);
+    * 2 for a whole X-ray with one heatmap channel per condyle (``model.input: full``),
+      in the order of ``landmarks.LANDMARKS`` (right, left).
+
+    Only the 1x1 head changes; the whole encoder and decoder are always shared.
+    """
+
+    stride = 1  # heatmap size = input size / stride
+
+    def __init__(self, pretrained: bool = True, num_heatmaps: int = 1, in_channels: int = 3):
         super().__init__()
         resnet = pretrained_resnet50(pretrained)
+        if in_channels != 3:
+            # Extra input channels (the guided crop model: 3 x the crop + 1 x the full model's
+            # heatmap, see condyle_guided.py). The pretrained first layer only has weights for
+            # 3 channels; the new ones start at ZERO, so at the start of training the network
+            # sees exactly what the plain crop model sees and learns from there how much to
+            # use the extra channel.
+            old = resnet.conv1
+            resnet.conv1 = nn.Conv2d(in_channels, 64, kernel_size=7, stride=2, padding=3, bias=False)
+            with torch.no_grad():
+                resnet.conv1.weight.zero_()
+                resnet.conv1.weight[:, :3] = old.weight
+        self.in_channels = in_channels
         # Encoder: the ResNet-50 stages, kept separate so their outputs can be used as skips.
         self.stem = nn.Sequential(resnet.conv1, resnet.bn1, resnet.relu)  # 1/2,  64 channels
         self.pool = resnet.maxpool                                         # 1/4
@@ -111,7 +134,10 @@ class CondyleUNet(nn.Module):
         self.layer3, self.layer4 = resnet.layer3, resnet.layer4            # 1/16: 1024, 1/32: 2048
         # ResNet has no full-resolution features, so a small convolution on the input
         # provides the skip for the last decoder step (fine edges at the original size).
-        self.input_conv = conv_bn_relu(3, 16)
+        self.input_conv = conv_bn_relu(in_channels, 16)
+        if in_channels != 3:
+            with torch.no_grad():
+                self.input_conv[0].weight[:, 3:] = 0.0  # also starts by ignoring the extra channels
 
         # Decoder: channel numbers shrink as the maps grow (keeps memory in check).
         self.up4 = DecoderBlock(2048, 1024, 256)  # 1/32 -> 1/16
@@ -119,10 +145,13 @@ class CondyleUNet(nn.Module):
         self.up2 = DecoderBlock(128, 256, 64)     # -> 1/4
         self.up1 = DecoderBlock(64, 64, 32)       # -> 1/2
         self.up0 = DecoderBlock(32, 16, 16)       # -> full size
-        self.head = nn.Conv2d(16, 1, kernel_size=1)  # 1 landmark -> 1 heatmap channel
+        self.num_heatmaps = num_heatmaps
+        # 1x1 convolution: per pixel, a weighted sum of the 16 decoder features (+ bias),
+        # once per heatmap channel: 17 weights per landmark.
+        self.head = nn.Conv2d(16, num_heatmaps, kernel_size=1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """(N, 3, S, S) crops -> (N, S, S) heatmaps."""
+        """(N, 3, H, W) inputs -> (N, H, W) heatmaps (1 landmark) or (N, K, H, W) (K landmarks)."""
         full = self.input_conv(x)
         s1 = self.stem(x)
         s2 = self.layer1(self.pool(s1))
@@ -134,7 +163,8 @@ class CondyleUNet(nn.Module):
         y = self.up2(y, s2)
         y = self.up1(y, s1)
         y = self.up0(y, full)
-        return self.head(y).squeeze(1)
+        heatmaps = self.head(y)
+        return heatmaps.squeeze(1) if self.num_heatmaps == 1 else heatmaps
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +204,42 @@ class CondyleSimpleBaseline(nn.Module):
 ARCHITECTURES = {"unet": CondyleUNet, "simple_baseline": CondyleSimpleBaseline}
 
 
+# ---------------------------------------------------------------------------
+# Ensembles
+# ---------------------------------------------------------------------------
+
+
+class HeatmapEnsemble(nn.Module):
+    """
+    Several trained networks used as one: their heatmaps are AVERAGED, then decoded as usual.
+
+    Every network makes slightly different random mistakes (different training images,
+    different random start, different augmentation draws). Where they agree, the average
+    stays a sharp blob; where one of them strays, its blob is outvoted. Averaging heatmaps
+    (rather than the decoded points) also keeps the confidence meaningful: if the members
+    disagree, the averaged peak is low.
+
+    Used in two places (see condyle_guided.py):
+
+    * the hints for validation / test / app images: the main full-image model plus the
+      out-of-fold models, which exist anyway;
+    * the guided crop model itself: the same configuration trained with different seeds.
+
+    It behaves like a single model (``forward``, ``stride``), so every prediction function
+    accepts it. All members must paint the same kind of heatmap (same input, same stride).
+    """
+
+    def __init__(self, models: list[nn.Module]):
+        super().__init__()
+        if len({m.stride for m in models}) != 1:
+            raise ValueError("All members of an ensemble need the same heatmap stride.")
+        self.members = nn.ModuleList(models)
+        self.stride = models[0].stride
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.stack([member(x) for member in self.members]).mean(dim=0)
+
+
 def build_model(model_config: dict, pretrained: bool | None = None) -> nn.Module:
     """
     The network named in ``model_config["architecture"]``.
@@ -183,6 +249,22 @@ def build_model(model_config: dict, pretrained: bool | None = None) -> nn.Module
     architecture = model_config.get("architecture", "simple_baseline")
     if pretrained is None:
         pretrained = model_config.get("pretrained", True)
+    if model_config.get("input", "crops") == "full":
+        # Whole X-ray in (see condyle_full.py). Two ways to paint the answer:
+        #   heatmaps: per_condyle -> 2 channels, one per condyle (the first full-image model;
+        #                            the default, so its checkpoint still loads)
+        #   heatmaps: shared      -> 1 channel with TWO blobs, one on each condyle. The
+        #                            network only answers "is this a condyle top?"; which
+        #                            side it is follows from the image half it is in.
+        if architecture != "unet":
+            raise ValueError("Full-image input (model.input: full) is only implemented for the U-Net.")
+        shared = model_config.get("heatmaps", "per_condyle") == "shared"
+        return CondyleUNet(pretrained=pretrained, num_heatmaps=1 if shared else 2)
+    if model_config.get("hint_dir"):
+        # Guided crops (condyle_guided.py): crop + the full model's heatmap as a 4th channel.
+        if architecture != "unet":
+            raise ValueError("Guided crops (model.hint_dir) are only implemented for the U-Net.")
+        return CondyleUNet(pretrained=pretrained, in_channels=4)
     return ARCHITECTURES[architecture](pretrained=pretrained)
 
 
@@ -191,12 +273,15 @@ def build_model(model_config: dict, pretrained: bool | None = None) -> nn.Module
 # ---------------------------------------------------------------------------
 
 
-def make_target_heatmaps(points_uv: torch.Tensor, heatmap_size: int, sigma_px: float, stride: int) -> torch.Tensor:
+def make_target_heatmaps(
+    points_uv: torch.Tensor, heatmap_size: int | tuple[int, int], sigma_px: float, stride: int
+) -> torch.Tensor:
     """
     Gaussian target heatmaps for a batch of points.
 
     points_uv : (N, 2) labelled points in CROP pixels (continuous coordinates).
-    heatmap_size : side length of the heatmap (crop size / stride).
+    heatmap_size : side length of the (square) heatmap, or (height, width) for a
+        rectangular one (whole X-rays).
     sigma_px : width of the blob in CROP pixels (the same for every architecture).
     stride : crop pixels per heatmap pixel (1 for the U-Net, 4 for the Simple Baseline).
 
@@ -204,12 +289,14 @@ def make_target_heatmaps(points_uv: torch.Tensor, heatmap_size: int, sigma_px: f
     measured from the pixel CENTRE (j + 0.5, i + 0.5) to the point; so the peak is 1
     right at the label and fades to ~0 a few sigma away.
     """
-    centres = torch.arange(heatmap_size, device=points_uv.device, dtype=torch.float32) + 0.5
+    height, width = (heatmap_size, heatmap_size) if isinstance(heatmap_size, int) else heatmap_size
+    centres_x = torch.arange(width, device=points_uv.device, dtype=torch.float32) + 0.5
+    centres_y = torch.arange(height, device=points_uv.device, dtype=torch.float32) + 0.5
     hu = points_uv[:, 0] / stride  # point in heatmap pixels
     hv = points_uv[:, 1] / stride
     sigma = sigma_px / stride      # blob width in heatmap pixels
-    dx2 = (centres.view(1, 1, -1) - hu.view(-1, 1, 1)) ** 2  # (N, 1, W)
-    dy2 = (centres.view(1, -1, 1) - hv.view(-1, 1, 1)) ** 2  # (N, H, 1)
+    dx2 = (centres_x.view(1, 1, -1) - hu.view(-1, 1, 1)) ** 2  # (N, 1, W)
+    dy2 = (centres_y.view(1, -1, 1) - hv.view(-1, 1, 1)) ** 2  # (N, H, 1)
     return torch.exp(-(dx2 + dy2) / (2 * sigma**2))  # broadcasts to (N, H, W)
 
 
@@ -284,3 +371,39 @@ def load_condyle_checkpoint(path: Union[str, Path], device: torch.device):
     model = build_model(checkpoint["config"]["model"], pretrained=False)  # weights come from the checkpoint
     model.load_state_dict(checkpoint["model_state"])
     return model.to(device).eval(), checkpoint
+
+
+def load_condyle_models(paths: list[Union[str, Path]], device: torch.device):
+    """
+    One checkpoint -> that model; several -> a ``HeatmapEnsemble`` of them.
+    Returns ``(model, list of checkpoint dicts)``.
+    """
+    loaded = [load_condyle_checkpoint(path, device) for path in paths]
+    models, checkpoints = [m for m, _ in loaded], [c for _, c in loaded]
+    model = models[0] if len(models) == 1 else HeatmapEnsemble(models).eval()
+    return model, checkpoints
+
+
+def warm_start(model: nn.Module, path: Union[str, Path]) -> nn.Module:
+    """
+    Start training from another trained model's weights instead of only ImageNet's
+    (``train.init_from`` in the config). For the guided model: start from the trained
+    crop model, which already finds condyles; it then only has to learn to use the hint.
+
+    The guided model's first layers have one extra input channel (the hint). Their weights
+    for the 3 X-ray channels are copied; the hint channel stays at 0, so at the start the
+    guided model predicts exactly what the crop model predicts.
+    """
+    source = torch.load(path, map_location="cpu", weights_only=True)["model_state"]
+    target = model.state_dict()
+    for key, value in source.items():
+        if key not in target:
+            raise KeyError(f"{path} has a layer {key} that the new model does not have.")
+        if value.shape == target[key].shape:
+            target[key] = value
+        elif value.dim() == 4 and value.shape[1] < target[key].shape[1] and value.shape[0] == target[key].shape[0]:
+            target[key][:, : value.shape[1]] = value  # first layer: copy the X-ray channels, keep the hint's 0
+        else:
+            raise ValueError(f"Cannot warm-start {key}: {tuple(value.shape)} vs {tuple(target[key].shape)}")
+    model.load_state_dict(target)
+    return model
